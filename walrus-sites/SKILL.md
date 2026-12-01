@@ -1,99 +1,60 @@
 ---
 name: walrus-sites
 description: >
-  Deploying, updating, and serving decentralized static websites on Walrus Sites.
-  Use when the user needs to deploy a frontend to Walrus Sites, run a local portal
-  for testnet or mainnet, use the site-builder CLI, configure ws-resources.json (routing,
-  headers, metadata), set up custom domains (SuiNS, DNS), automate deploys with
-  GitHub Actions CI/CD, debug site-builder errors, or manage site object lifecycle
-  (update, destroy, extend blobs). Also use when the user asks about site-builder,
-  walrus-sites, portal setup, or hosting a dApp on Walrus. For blob storage without
-  the Sites framework (raw upload/download), see `walrus-cli` or `walrus-http-api`.
+  Deploys, updates, and serves static websites on Walrus Sites with the site-builder CLI.
+  Use when the user wants to deploy or redeploy a frontend or dApp to Walrus Sites;
+  configure ws-resources.json (SPA routes, HTTP redirects such as 301/302, headers,
+  metadata); fix 404s on deep links or expired sites; run a local portal for testnet;
+  set up SuiNS or DNS custom domains; or automate deploys with GitHub Actions. Also use
+  when CI creates a new site object on every deploy instead of updating the existing one,
+  or when the user mentions site-builder, walrus-sites, portal, object ID, or --epochs.
+  For raw blob upload/download without Sites, use walrus-cli or walrus-http-api.
 ---
 
-# Walrus Sites — Decentralized Website Hosting
+# Walrus Sites
 
-> **Source constraint:** All information in this skill is sourced from the
-> [Walrus Sites documentation](https://docs.wal.app/docs/sites) and the
-> [MystenLabs/walrus-sites repository](https://github.com/MystenLabs/walrus-sites).
-> When extending this skill, only pull from these sources.
+## Quick start
 
-Walrus Sites lets you deploy a static website (HTML/CSS/JS) to Walrus, with an on-chain Sui object tracking the site's resources. A portal server resolves site subdomains, fetches resources from Walrus, and serves them over HTTP. The result is a fully decentralized frontend with no centralized server, CDN, or DNS required.
+```bash
+npm run build                                   # or your framework's build
+site-builder deploy ./dist --epochs max         # create or update the site
+git add ws-resources.json && git commit -m "Track Walrus site object ID"
+```
 
-Common failures:
+`site-builder deploy` is the default command; do not use the legacy `publish`/`update`. It updates an existing site when it finds an object ID, from `--object-id <OBJECT_ID>` or from `object_id` in `ws-resources.json`. With no object ID it creates a new site and writes that ID into `ws-resources.json`.
 
-1. **Blobs expire.** Sites published with too few epochs silently break when blobs expire. Always use a generous `--epochs` value or `--epochs max` (53 epochs maximum — about 53 days on testnet, ~2 years on mainnet). Note: `--permanent` only makes a blob non-deletable; it does not extend its storage duration beyond the `--epochs` value.
-2. **Portal misconfiguration.** The portal's `original_package_id` must match the Walrus Sites framework package (`site::Site`), not your app's Move package.
-3. **Testnet sites cannot use `wal.app`.** The public `wal.app` portal serves mainnet only. Testnet requires a self-hosted local portal.
-4. **SPA routing.** Single-page apps need `ws-resources.json` routing config for client-side routing. Without it, direct navigation to deep links returns 404.
+`--epochs` is required. The maximum is 53 epochs (about 53 days on testnet, about 2 years on mainnet), and `max` selects it. If a flag is rejected, run `site-builder deploy --help`: the docs' tutorial shows `--object-ids`, while the reference page shows `--object-id`.
 
----
+Deploy checklist:
+- [ ] Build the site and deploy the output dir (`dist/`, `build/`, `out/`), not the repo root.
+- [ ] Use `--epochs max`.
+- [ ] Put `ws-resources.json` in the deployed dir and commit it. For Next.js, use `public/`.
+- [ ] After changing `ws-resources.json`, redeploy with `site-builder deploy`.
+- [ ] Verify in a private window, because portals and CDNs cache aggressively.
 
-## Sub-skills
+## Task: SPA deep links return 404
 
-### publishing — Building and deploying sites
-**Path:** `publishing/SKILL.md`
-**Load when:** deploying a new site, updating an existing site, choosing epoch duration, configuring `ws-resources.json`, or troubleshooting `site-builder` errors.
-**Covers:** `site-builder deploy`, `site-builder publish`, `site-builder update`, `--epochs` flag, blob expiration, `ws-resources.json` configuration, SPA routing, site naming, `site-builder sitemap` for debugging, `site-builder destroy`.
+Navigating straight to `/dashboard` makes the portal look up a `/dashboard` resource, and that resource does not exist. To fix it:
 
-### portal — Running a local portal for testnet
-**Path:** `portal/SKILL.md`
-**Load when:** the user needs to view a testnet site, set up the local portal, run their own portal as a decentralized fallback, fix portal 404s, or understand how portal resolution works.
-**Covers:** cloning the portal, installing dependencies (Bun), `portal-config.yaml`, the `original_package_id` gotcha, starting the server, URL format, port conflicts, mainnet vs testnet differences.
+1. Add a fallback route to `ws-resources.json`.
+2. Redeploy with `site-builder deploy` so the change reaches the site.
 
----
+```json
+{ "routes": { "/*": "/index.html" } }
+```
 
-## Routing guide
+Rules for routes:
+- `routes` is client-side routing only. It is separate from `redirects`, which issue real HTTP redirects.
+- More specific patterns win over `/*`.
+- Wildcards may appear only at the end of a pattern: `/path/*` works, `/path/*/to` does not.
+- Route targets must exist among the deployed files.
 
-| Task | Load |
-|------|------|
-| Deploy a frontend to Walrus Sites | `publishing/` |
-| Update an existing deployed site | `publishing/` |
-| Fix 404 or expired site | `publishing/` + `portal/` |
-| View a testnet site locally | `portal/` |
-| Set up the local portal | `portal/` |
-| Portal shows "Page not found" | `portal/` + `publishing/` (check blob expiry) |
-| Configure SPA routing or custom headers | `publishing/` |
-| Set up custom domain (SuiNS) | Skill Content below |
-| Set up CI/CD with GitHub Actions | Skill Content below |
-| Check what resources a site has | `publishing/` (`site-builder sitemap`) |
-| Delete a deployed site | `publishing/` |
-| Choose between Walrus Sites and traditional hosting | Skill Content below |
+Example answer shape:
+> Add `"routes": { "/*": "/index.html" }` to `ws-resources.json` in your build output, then run `site-builder deploy ./dist --epochs max` again. Routes are client-side only (unlike `redirects`), and a more specific route such as `/docs/*` takes precedence over `/*`.
 
----
+## Task: HTTP redirects (301/302/308)
 
-## Skill Content
-
-### Key concepts
-
-- **Site object.** A Sui object of type `site::Site` from the Walrus Sites framework package. It holds metadata and dynamic fields mapping resource paths to Walrus blob references. Created by `site-builder deploy`, owned by the publisher's address.
-
-- **Resources.** Each file in the deployed directory becomes a resource stored on Walrus. Small files might be batched into a quilt. Each resource has a path (for example, `/index.html`, `/assets/main.js`) and optional HTTP headers.
-
-- **Portal.** A server that maps `<base36-site-id>.localhost:3000` or `<name>.localhost:3000` (self-hosted/testnet) or `<name>.wal.app` (mainnet with SuiNS) URLs to on-chain site objects. It reads the site's dynamic fields to find the requested resource path, fetches the blob from a Walrus aggregator, and returns it as an HTTP response.
-
-- **`ws-resources.json`.** A configuration file in the site's root directory controlling resource headers, routing rules, redirect configuration, metadata, and file ignoring. Auto-generated on first deploy with the site object ID. On subsequent deploys, the site-builder reads it to determine whether to create a new site or update the existing one.
-
-- **Blob expiration.** Walrus blobs have a finite storage duration (maximum 53 epochs). When blobs expire, the portal returns a distinct 404 whose body reads "This content is no longer available / It may have expired" and names the Blob ID — this is different from a regular page-not-found 404. Use `site-builder sitemap <object-id>` to check expiration dates. Re-deploy with a higher `--epochs` value to fix.
-
-- **`site-builder deploy`.** The recommended unified command that creates a new site or updates an existing one (replacing the legacy `publish` and `update` commands).
-
-### Site-builder CLI commands
-
-| Command | Purpose |
-|---------|---------|
-| `site-builder deploy <DIR>` | Create or update a site (recommended) |
-| `site-builder sitemap <OBJECT_ID>` | List resources with expiry dates |
-| `site-builder list-directory <DIR>` | Preview what would be uploaded |
-| `site-builder update-resources` | Add or update one or more resources |
-| `site-builder destroy <OBJECT_ID>` | Remove a site permanently |
-| `site-builder convert <HEX>` | Convert hex object ID to Base36 |
-
-`deploy` updates when it finds an object ID, from `--object-id <OBJECT_ID>` or the `object_id` field in `ws-resources.json`, and publishes a new site otherwise. `--epochs` is required (`max` for the longest duration); `--list-directory` generates an index page for raw files. Run `site-builder deploy --help` to confirm flag spellings for your installed version; the docs' tutorial shows `--object-ids` while the reference page shows `--object-id`.
-
-### HTTP redirects
-
-The `redirects` field in `ws-resources.json` defines server-side HTTP redirects. Rules are stored as dynamic fields on the `Site` object, and the portal evaluates them before fetching any resource:
+Walrus Sites does support server-side redirects. Never say that it cannot. Add a `redirects` field to `ws-resources.json` and redeploy. The rules are stored as dynamic fields on the `Site` object, and the portal evaluates them before fetching any resource.
 
 ```json
 {
@@ -105,27 +66,22 @@ The `redirects` field in `ws-resources.json` defines server-side HTTP redirects.
 }
 ```
 
-`location` is a path on the site or a full URL; `status_code` is typically `301`, `302`, or `308`. Patterns are glob-style: `*` matches one path segment, `**/*` any number. This is distinct from the `routes` section, which is client-side routing only. The public portal caps redirect chains at a depth of 3.
+- `location` is either a site path or a full URL.
+- `status_code` is usually `301`, `302`, or `308`.
+- Patterns are glob-style: `*` matches one path segment, and `**/*` matches any number of segments.
+- The public portal allows at most 3 redirect hops; self-hosted portals can configure the limit.
+- Framework redirect plugins that run at request time do not work.
 
-### Production checklist
+## Task: CI deploys create a new site every time
 
-From the docs' [production guide](https://docs.wal.app/docs/sites/production):
-- **Portal:** `wal.app` serves only Mainnet sites that have a SuiNS name; nested subnames such as `app.myname.wal.app` do not resolve, so use one SuiNS name per site. Testnet and previews need a local or self-hosted portal.
-- **SPA routing:** `"routes": { "/*": "/index.html" }`; more specific patterns win over the wildcard.
-- **Caching:** portals and CDNs cache aggressively. Use content-hashed filenames, keep the old site object when you need a rollback target, and verify a fresh deploy from a private window before concluding it failed.
-- **CI:** there is no watch mode; run `site-builder deploy` from CI on each push. Commit `ws-resources.json` (it carries the site object ID) or every CI run creates a new site instead of updating yours.
-- **Next.js:** build with `output: "export"` and `images: { unoptimized: true }`, deploy `out/`, and put `ws-resources.json` in `public/` so redeploys update the same site. API routes, server actions, and on-demand rendering do not run.
-- **Toolchain:** `suiup` installs and pins `sui`, `walrus`, and `site-builder` together.
+Cause: the CI checkout has no `ws-resources.json`, so `site-builder deploy` finds no `object_id` and publishes a new site.
 
-### Custom domains### Custom domains
+Fix it in one of these ways:
+- Commit `ws-resources.json` to the repository.
+- For Next.js, put it in `public/`.
+- Target the existing site explicitly with `--object-id <SITE_OBJECT_ID>`.
 
-**SuiNS names:** Associate a SuiNS name with your site object using SuiNS tooling (a separate on-chain step). The portal resolves `<name>.wal.app` to your site via the SuiNS name record's `walrusSiteId` field. Note: the `site_name` field in `ws-resources.json` only sets the Site object's on-chain display name — it does not configure SuiNS.
-
-**Custom DNS:** Point your own domain to a Walrus Sites portal using DNS CNAME records. See the [DNS configuration guide](https://docs.wal.app/docs/sites/dns-configuration) for details.
-
-### CI/CD with GitHub Actions
-
-Use the official **Deploy Walrus Site** GitHub Action to automate deployments:
+GitHub Action:
 
 ```yaml
 - uses: MystenLabs/walrus-sites-github-actions/deploy@v3
@@ -137,42 +93,47 @@ Use the official **Deploy Walrus Site** GitHub Action to automate deployments:
     SUI_KEYSTORE: ${{ secrets.SUI_KEYSTORE }}
 ```
 
-**Authentication methods** (choose one):
-1. `SUI_ADDRESS` + `SUI_KEYSTORE` — address and keystore file contents
-2. `SUI_BECH32_PRIVATE_KEY` — a bech32-encoded private key
-3. `SUI_SECRET_PHRASE` — a 12/24-word recovery phrase
+CI checklist:
+- [ ] Add auth secrets: `SUI_ADDRESS` + `SUI_KEYSTORE`, or `SUI_BECH32_PRIVATE_KEY`, or `SUI_SECRET_PHRASE`.
+- [ ] Deploy on each push; there is no watch mode.
+- [ ] Commit `ws-resources.json`, or pass `GITHUB_TOKEN` so the action opens a PR with it after the first deploy.
 
-The action handles building, publishing, and updating `ws-resources.json`. Use `GITHUB_TOKEN` to have the action create a PR with updated `ws-resources.json` after first deploy.
+## Task: expired site or portal 404
 
-### Known restrictions
+An expired blob gives a 404 reading "This content is no longer available / It may have expired" that names the Blob ID. A normal not-found page looks different. To fix it:
 
-- **Static sites only.** No server-side rendering, request handlers, or databases. HTTP redirects *are* supported through the `redirects` field in `ws-resources.json`; the `routes` section is client-side only, and framework redirect plugins that run server-side at request time do not work.
-- **No secrets.** All content is stored on Walrus (public). Do not include API keys, credentials, or private data.
-- **Maximum 3 redirect hops** on the public portal; self-hosted portals can configure the limit.
-- **Route wildcards only at the end of a pattern** (`/path/*`, not `/path/*/to`), route targets must exist among deployed files, and custom headers are per exact resource path, not global.
-- **Service-worker portal limitations** on iOS and certain browsers.
-- **PWAs not fully supported.**
+1. Run `site-builder sitemap <OBJECT_ID>` to check expiry dates.
+2. Redeploy with `--epochs max`.
 
-### Rules
+`--permanent` only prevents deletion; it does not extend storage. For other portal 404s, see `portal/SKILL.md`.
 
-1. **Choose an appropriate `--epochs` value.** Maximum is 53 epochs (~53 days on testnet where 1 epoch = 1 day, ~2 years on mainnet where 1 epoch = 14 days). Use `--epochs max` for the longest possible storage duration. Note: `--permanent` only prevents deletion — it does not extend storage duration.
-2. **Build before deploying.** Run `npm run build` (or equivalent) to produce a static output directory. The site-builder deploys whatever directory you point it at.
-3. **Do not change `original_package_id` in the portal config** unless you know the Walrus Sites framework package has been upgraded.
-4. **`wal.app` serves Mainnet sites with a SuiNS name only.** No Testnet sites, no nested subnames. For testnet, self-host the portal from the `MystenLabs/walrus-sites` repo.
-5. **Keep `ws-resources.json` in version control.** It records the site object ID. Without it, future deploys create a new site instead of updating the existing one.
-6. **Use `site-builder deploy` instead of `publish`/`update`.** The `deploy` command is the recommended unified command.
+## Other commands
 
-### Common mistakes
+| Command | Purpose |
+|---|---|
+| `site-builder list-directory <DIR>` | Preview what would be uploaded |
+| `site-builder update-resources` | Add or update resources |
+| `site-builder destroy <OBJECT_ID>` | Remove a site |
+| `site-builder convert <HEX>` | Hex object ID to Base36 |
 
-- **Publishing with `--epochs 5` and wondering why the site disappears.** Blobs expired. Re-deploy with a higher `--epochs` value or `--epochs max`.
-- **Changing the portal's `original_package_id` to your app's package ID.** The portal needs the Walrus Sites framework package ID (`site::Site`), not your Move contract's ID.
-- **Trying to visit a testnet site on `wal.app`.** It only serves mainnet. Use a local portal for testnet.
-- **Forgetting to build the frontend before deploying.** `site-builder deploy dist/` deploys the `dist/` directory contents. If you did not build first, you are deploying source files or stale output.
-- **Deploying an SPA without fallback routing.** React/Vue/Svelte SPAs use client-side routing. Direct navigation to `/dashboard` hits the portal looking for a `/dashboard` resource that does not exist. Configure a fallback route in `ws-resources.json`.
-- **Not killing port 3000 before starting the portal.** Other dev tools often use port 3000. The portal fails silently if the port is taken.
-- **Not committing `ws-resources.json` after first deploy.** Without it, the next deploy creates a brand new site instead of updating the existing one.
-- **WASM files returning 503 errors.** Large `.wasm` files can trigger `upstream connect error or disconnect/reset before headers` from the portal. This is caused by the aggregator response exceeding the portal's idle timeout, not blob size limits. The fix (commit a31ec78, #714) sizes `idleTimeout` from the aggregator retry budget. If you hit this, tune via `AGGREGATOR_REQUEST_TIMEOUT_MS` / `PORTAL_IDLE_TIMEOUT_MAX_S` environment variables.
-- **Windows users using `$(pwd)` in Docker commands.** PowerShell does not support `$(pwd)`. Use the full absolute path instead.
-- **SuiNS domain costs.** Custom `.sui` names cost approximately $10/year through SuiNS. This is separate from Walrus storage costs.
-- **Deploying the repo root instead of the build output.** Point `site-builder deploy` at `dist/`, `build/`, or `out/` — not the repository root. Deploying the root uploads `node_modules/`, source files, and config, dramatically increasing costs.
-- **Redeploying to an existing site without `ws-resources.json`.** If you lost the file, use `--object-id <SITE_OBJECT_ID>` to target the existing site object directly.
+## Custom domains
+
+- **SuiNS:** set the SuiNS name record's `walrusSiteId` to the site object, using SuiNS tooling. `<name>.wal.app` then resolves to the site. `site_name` in `ws-resources.json` is only the on-chain display name and does not configure SuiNS. A `.sui` name costs about $10/year.
+- **DNS:** CNAME to a portal. See https://docs.wal.app/docs/sites/dns-configuration.
+
+## Gotchas
+
+- **wal.app limits.** `wal.app` serves only Mainnet sites that have a SuiNS name, and nested subnames do not resolve. For testnet, self-host the portal from `MystenLabs/walrus-sites`.
+- **Portal package ID.** The portal's `original_package_id` must be the Walrus Sites framework package (`site::Site`), not your app's package. Do not change it unless the framework was upgraded.
+- **Port 3000.** The portal fails silently if port 3000 is taken.
+- **Next.js.** Build with `output: "export"` and `images: { unoptimized: true }`, then deploy `out/`. API routes, server actions, and SSR do not run.
+- **Static and public only.** Never include secrets. Custom headers apply per exact resource path. PWAs and service-worker portals on iOS are limited.
+- **Large `.wasm` 503s** (`upstream connect error...`) come from the portal idle timeout. Tune `AGGREGATOR_REQUEST_TIMEOUT_MS` / `PORTAL_IDLE_TIMEOUT_MAX_S`.
+- **Windows/PowerShell.** Use absolute paths instead of `$(pwd)` in Docker commands.
+- **Toolchain.** `suiup` installs and pins `sui`, `walrus`, and `site-builder` together.
+
+## Reference
+
+- `publishing/SKILL.md`: full deploy, update and destroy details, `ws-resources.json`, `sitemap`, and site-builder errors.
+- `portal/SKILL.md`: local portal setup, `portal-config.yaml`, URL format, and mainnet vs testnet.
+- Production guide: https://docs.wal.app/docs/sites/production
