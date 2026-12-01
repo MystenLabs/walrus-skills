@@ -1,172 +1,92 @@
 ---
 name: walrus-overview
 description: >
-  High-level overview of Walrus: what it is, how it works, and which tool to use.
+  Explains what Walrus is, how it stores and reads data, and which Walrus tool to use.
   Use when the user is new to Walrus, asks "what is Walrus", "how does Walrus work",
-  "what is a blob", or needs to choose between CLI, HTTP API, TypeScript SDK, and
-  Move integration. Also use when explaining Walrus architecture, comparing Walrus to
-  AWS S3 or IPFS, explaining the publisher/aggregator/upload relay distinction, or
-  clarifying blob ID vs Sui object ID. This is the entry-point skill for Walrus
-  newcomers.
+  "what is a blob", or "blob ID vs object ID". Also use when choosing between the CLI,
+  HTTP API (publisher/aggregator), TypeScript SDK, upload relay, or Move integration,
+  for example when storing files from a web app or browser. Covers architecture
+  (clients, storage nodes, Sui), erasure coding, Point of Availability, and comparisons
+  with AWS S3 or IPFS. This is the entry point for Walrus newcomers.
 ---
 
 # Walrus Overview
 
-> **Source constraint:** All information in this skill is sourced from the
-> [Walrus documentation](https://docs.wal.app) and the
-> [Walrus whitepaper](https://docs.wal.app/walrus.pdf).
-> When extending this skill, only pull from these sources.
+## Quick start
 
-Walrus is a decentralized storage protocol built on the Sui blockchain. It stores arbitrary binary data ("blobs") across a network of independent storage nodes using erasure coding. Sui smart contracts manage blob registration, certification, payments, and metadata.
+Walrus is a **decentralized blob storage protocol built on Sui**. Clients encode files with **RedStuff erasure coding** into slivers spread across shards on independent storage nodes. Sui coordinates payments (WAL for storage, SUI for gas), registration and certification. **All blobs are public by default.**
 
-This skill provides the entry point for understanding Walrus. It covers architecture, core terminology, and how to choose the right tool for your use case. For specific tool usage, load the corresponding skill.
+Default tool for apps: use the **TypeScript SDK** (`@mysten/walrus`), and in the browser upload through the **upload relay**. Mainnet has no public publisher.
 
----
+## Task: explain what Walrus is and how it works
 
-## Related skills
+A good answer covers each of these points:
+- [ ] It is a decentralized storage protocol built on Sui, where Sui is the coordination layer and not the data layer.
+- [ ] It has three actors:
+  - **Clients** (CLI, SDK, HTTP) encode, distribute and register blobs.
+  - **Storage nodes**, run by independent operators (over 60 on Mainnet), hold slivers on shards and sign receipts.
+  - **The Sui blockchain** manages payments, storage resources, shard assignment and blob certification.
+- [ ] Storing works in these steps:
+  1. The client encodes the blob with RedStuff into slivers across all shards (about 4.5x overhead).
+  2. The client registers the blob on Sui.
+  3. Slivers are sent to the nodes, and each node returns a signed receipt.
+  4. Once 2/3 of the nodes have signed, the signatures form an availability certificate that is posted on Sui.
+  5. That posting is the **Point of Availability (PoA)**. From then on, the blob is guaranteed available for its full duration.
+- [ ] Reading works by collecting slivers from more than 1/3 of nodes and reconstructing the blob, or by letting an aggregator serve it over HTTP.
+- [ ] The key properties are:
+  - Public by default, so encrypt first if the data must be private.
+  - Content-addressed.
+  - Tolerates the failure of up to 2/3 of nodes.
+  - Storage lasts at most 53 epochs. An epoch is 14 days on Mainnet, so the maximum is about 2 years, and blobs must be renewed to last longer.
+  - A blob can be at most about 13.6 GiB.
 
-| Topic | Skill | Load when |
-|-------|-------|-----------|
-| CLI | `walrus-cli` | Using the `walrus` binary |
-| HTTP API | `walrus-http-api` | Storing/reading via REST |
-| TypeScript SDK | `walrus-ts-sdk` | Programmatic access from TypeScript |
-| Move integration | `walrus-move-integration` | Wrapping blobs in Move contracts |
-| Storage costs | `walrus-storage-costs` | Pricing, estimation, cost optimization |
-| Blob lifecycle | `walrus-blob-lifecycle` | Extending, deleting, sharing blobs |
-| Sites | `walrus-sites` | Deploying static websites |
-| Quilts | `walrus-quilts` | Batching many small blobs |
-| Confidentiality | `walrus-data-security` | Encrypting before storing; Walrus guarantees availability and integrity, not confidentiality |
-| Troubleshooting | `walrus-troubleshooting` | Common errors and fixes |
+When comparing with S3: Walrus has no single controlling operator, provides cryptographic verification, is public rather than private by default, stores flat blobs with no directories, and charges per epoch in WAL and SUI. It replaces only the object-storage part of a cloud stack.
 
----
+## Task: blob ID vs Sui object ID
 
-## Routing guide
+| | Blob ID | Sui object ID |
+|---|---------|---------------|
+| Format | URL-safe base64 (`M4hsZGQ1oCk...`) | `0x...` hex, the on-chain `Blob` object |
+| Derived from | Blob content (content-addressed) | The Sui transaction |
+| Same content uploaded twice | **Same** blob ID | **Different** object ID for each upload |
+| Used for | Reading | Lifecycle operations: extend, delete, share, burn |
+| Store response field | `blobId` | `blobObject.id` |
 
-| Task | Load |
-|------|------|
-| "What is Walrus?" / "How does it work?" | Skill Content below |
-| "Which tool should I use?" | Decision tree below |
-| "What is a blob / blob ID / object ID?" | Terminology below |
-| Store a file | `walrus-cli` or `walrus-http-api` or `walrus-ts-sdk` |
-| Estimate costs | `walrus-storage-costs` |
-| Deploy a website | `walrus-sites` |
-| Encrypt data | `walrus-data-security` |
-| Fix an error | `walrus-troubleshooting` |
+## Task: choose a tool (CLI, HTTP API, TypeScript SDK, Move)
 
----
+| Situation | Use |
+|-----------|-----|
+| Web app or JS/TS code | TypeScript SDK (`walrus-ts-sdk`) |
+| Browser upload | SDK + **upload relay**, because a browser cannot open connections to every storage node to distribute slivers itself (the relay may charge a tip) |
+| Server with a funded wallet | TypeScript SDK, which writes to storage nodes directly |
+| Users hold no SUI or WAL | Your own authenticated publisher, an upload relay, or the SDK with a backend signer (`walrus-http-api`) |
+| Reads only | Aggregator. Many free public aggregators exist on both networks. |
+| Terminal or CI | `walrus store` or `walrus json` (`walrus-cli`) |
+| Any language over HTTP | Publisher/aggregator REST API (`walrus-http-api`) |
+| Move contracts | Walrus Move dependency (`walrus-move-integration`) |
 
-## Skill Content
+**Publisher rule:** Walrus runs no public unauthenticated publisher on Mainnet and has no plans to. Server-side HTTP uploads therefore mean running your own publisher behind authentication. Never point an app at a "public Mainnet publisher". Public publishers exist only on Testnet.
 
-### What is Walrus?
+### Example answer
 
-Walrus is a **decentralized blob storage protocol**. You upload a file, Walrus encodes it into fragments distributed across independent storage nodes, and the Sui blockchain tracks ownership and availability. The result is storage that survives node failures, has no single point of control, and provides cryptographic proof that data has not been tampered with.
+User: "I want to store files on Walrus from my web app. Should I use the CLI, HTTP API, or TypeScript SDK?"
 
-Key properties:
-- **Public by default.** All blobs are readable by anyone with the blob ID. Encrypt before uploading if you need privacy (see `walrus-data-security`).
-- **Content-addressed.** The same file content always produces the same blob ID.
-- **Time-limited.** Storage lasts a fixed number of epochs (max ~2 years). Blobs must be extended or re-uploaded to persist longer.
-- **Fault-tolerant.** Data remains available even if up to 2/3 of storage nodes fail.
+> Use the TypeScript SDK (`@mysten/walrus`). For uploads from the browser, route them through an upload relay. A browser can't open connections to every storage node to distribute the encoded slivers itself, so the relay does that for it. If you would rather upload server-side over HTTP, note that Mainnet has no public publisher: you'd need to run your own publisher behind authentication. Reads can go through any public aggregator. The CLI is for terminal or CI use, not web apps.
 
-### Three-layer architecture
+## Reference: other terms
 
-1. **Client layer.** Your code (CLI, SDK, or HTTP requests) encodes blobs, distributes fragments to storage nodes, and interacts with Sui for registration and certification.
+- **Deletable blob** (the default) can be removed by its owner before expiry. A **permanent** blob cannot be deleted before expiry, even by the uploader.
+- **Shared blob:** a `Blob` in a Sui shared object that anyone can fund and extend. `SharedBlob` is the reference wrapper, and custom wrappers are also possible.
+- **Quilt:** one storage unit that holds many small blobs.
+- **Storage pool** (preview): one pre-paid reservation shared by many blobs. Each store pays only the write fee, and all blobs in the pool expire together. It is available only in the Rust SDK and Move.
 
-2. **Storage node layer.** Independent operators run storage nodes that hold erasure-coded fragments ("slivers") of blobs. Each node holds one or more shards. Nodes verify slivers, sign receipts, and participate in epoch transitions. Over 60 operators run nodes on mainnet.
+## Go deeper
 
-3. **Sui blockchain layer.** Smart contracts on Sui manage payments (WAL token), storage resource allocation, shard-to-node assignments, blob registration/certification, and metadata. The blockchain is the coordination layer, not the data layer.
-
-### How storing works
-
-1. The client encodes the blob using **RedStuff erasure coding**, producing slivers distributed across all shards (~4.5x storage overhead).
-2. The client registers the blob on Sui, paying WAL for storage and SUI for gas.
-3. Slivers are sent in parallel to storage nodes. Each node verifies and signs a receipt.
-4. Once 2/3 of nodes confirm, signatures are aggregated into an **availability certificate** submitted to Sui.
-5. The **Point of Availability (PoA)** marks when Walrus guarantees the blob is available for its full storage duration.
-
-### How reading works
-
-1. The client requests slivers from storage nodes.
-2. Once it collects slivers from more than 1/3 of nodes, it reconstructs the original blob.
-3. Alternatively, an **aggregator** does this on your behalf and serves the blob over HTTP.
-
-### Core terminology
-
-| Term | Definition |
-|------|-----------|
-| **Blob** | Any binary data stored on Walrus (file, image, JSON, video, etc.). Max ~13.6 GiB. |
-| **Blob ID** | URL-safe base64 string identifying blob content. Content-addressed: same content = same ID. Used for reading. |
-| **Sui object ID** | `0x...` hex string identifying the on-chain `Blob` Sui object. Different for each upload, even with same content. Used for lifecycle ops (extend, delete, share). |
-| **Epoch** | A time period. 14 days on mainnet. Storage duration is measured in epochs. |
-| **Sliver** | A fragment of an erasure-coded blob, stored on a single shard. |
-| **Shard** | A partition of the storage space, assigned to a storage node for each epoch. |
-| **Publisher** | An HTTP service that accepts blob data (PUT) and handles encoding, distribution, and on-chain registration with its own funded wallet. Walrus runs no public unauthenticated publisher on Mainnet and has no plans to; run your own behind authentication. Public Testnet publishers exist. |
-| **Aggregator** | An HTTP service that reads blobs (GET) by fetching slivers from storage nodes. Many public aggregators exist on both networks, free to use. |
-| **Upload relay** | A third-party service that handles encoding and sliver distribution on behalf of bandwidth-limited clients (for example, browsers). May charge a tip. |
-| **WAL** | The Walrus token, used to pay for storage. |
-| **SUI** | The Sui token, used to pay for on-chain gas fees. |
-| **Point of Availability (PoA)** | The moment an availability certificate is posted on-chain, after which Walrus guarantees the blob is available. |
-| **Deletable blob** | A blob whose owner can remove before expiry (default). |
-| **Permanent blob** | A blob that cannot be deleted before expiry, even by the uploader. |
-| **Quilt** | A single storage unit containing multiple blobs, reducing per-blob overhead. |
-| **Shared blob** | A `Blob` wrapped in a Sui shared object so anyone can fund and extend it. The Walrus contract provides `SharedBlob` as a reference implementation; developers can also create custom shared wrappers. |
-| **Storage pool** | A preview feature: one pre-paid storage reservation that many blobs share, so each store pays only the write fee and all blobs in the pool expire together. Rust SDK and Move only; not in the CLI, HTTP APIs, or TypeScript SDK yet. |
-
-### Blob ID vs Sui object ID
-
-This is the most common point of confusion for new users:
-
-| | Blob ID | Sui Object ID |
-|---|---------|--------------|
-| **Format** | URL-safe base64 (for example, `M4hsZGQ1oCk...`) | Hex with `0x` prefix (for example, `0xe91eee8c...`) |
-| **Derived from** | Blob content (content-addressed) | Sui transaction (unique per upload) |
-| **Same content uploaded twice?** | Same blob ID | Different object IDs |
-| **Used for** | Reading blob content | Lifecycle operations (extend, delete, share, burn) |
-| **Where you get it** | Store response (`blobId` field) | Store response (`blobObject.id` field) |
-
-### Decision tree: which tool to use
-
-| You want to... | Use | Skill |
-|----------------|-----|-------|
-| Upload a file from the terminal | `walrus store` CLI | `walrus-cli` |
-| Script uploads in a CI/CD pipeline | `walrus json` CLI (JSON mode) | `walrus-cli` |
-| Store/read from any language over HTTP | Publisher/aggregator REST API | `walrus-http-api` |
-| Build a TypeScript/JavaScript app | `@mysten/walrus` SDK | `walrus-ts-sdk` |
-| Upload from a browser | TypeScript SDK + upload relay | `walrus-ts-sdk` |
-| Reference blobs in a Move contract | Walrus Move dependency | `walrus-move-integration` |
-| Deploy a static website | `site-builder` CLI | `walrus-sites` |
-| Store many small files cheaply | Quilts (CLI or HTTP) | `walrus-quilts` |
-| Store sensitive/private data | Encrypt on the client (for example with Seal), then store | `walrus-data-security` |
-| Let users upload without holding SUI or WAL | Backend publisher (sponsored, walletless), upload relay, or SDK with a backend signer | `walrus-http-api` |
-| Confirm a blob is durably stored before depending on it | `walrus blob-status` / `getBlobObject` | `walrus-blob-lifecycle` |
-
-### Walrus vs traditional storage
-
-| | Walrus | AWS S3 / Cloud Storage |
-|---|--------|----------------------|
-| **Control** | No single operator controls data | Provider controls everything |
-| **Trust model** | Cryptographic verification | Platform trust |
-| **Fault tolerance** | Survives 2/3 node failures | Provider SLA |
-| **Privacy** | All data public by default | Private by default |
-| **Cost model** | WAL + SUI tokens, per-epoch | USD, per-month |
-| **Duration** | Max ~2 years per purchase, renewable | Indefinite |
-| **Structure** | Flat blob storage (no directories) | Directories/buckets |
-| **Verifiability** | Cryptographic blob IDs, on-chain certificates | None |
-
-Walrus is strongest for use cases that need **censorship resistance, verifiability, decentralized availability, or programmable access control**. It is not a drop-in replacement for all cloud storage — only the object/blob storage part.
-
-### Pick a service
-
-Match the constraint you actually have:
-- Your caller reads blobs: use an aggregator.
-- Your caller cannot hold SUI or WAL: use a publisher, and on Mainnet run and authenticate your own.
-- Your caller holds a wallet but runs in a browser or on mobile: use an upload relay.
-- Your caller runs server-side with a funded wallet: write through the TypeScript SDK, which talks to storage nodes directly.
-
-### Rules
-
-1. **All blobs are public.** Encrypt before uploading if you need privacy.
-2. **Storage is time-limited.** Plan for renewals. Maximum is 53 epochs (~2 years on mainnet).
-3. **You need both WAL and SUI.** WAL pays for storage, SUI pays for gas.
-4. **No public mainnet publisher.** Use the upload relay, TypeScript SDK, CLI, or run your own publisher.
-5. **Small blobs are expensive individually.** Use quilts for batches of small files.
-6. **Blob ID is not object ID.** Content hash (for reading) vs on-chain object (for management). Do not confuse them.
+| Topic | Skill |
+|-------|-------|
+| Costs and estimation | `walrus-storage-costs` |
+| Extend, delete, share, status (`walrus blob-status` / `getBlobObject`) | `walrus-blob-lifecycle` |
+| Many small files | `walrus-quilts` |
+| Static sites (`site-builder`) | `walrus-sites` |
+| Encryption (for example Seal) | `walrus-data-security` |
+| Errors | `walrus-troubleshooting` |
