@@ -142,7 +142,7 @@ Common conflicts: Vite dev server, Next.js dev server, other Node processes.
 |--------|---------|---------|
 | Public portal | None — self-host required | `wal.app` |
 | URL format (self-hosted) | `<b36>.localhost:3000` | `<b36>.wal.app` |
-| WAL tokens | Faucet available | Real cost |
+| WAL tokens | Exchange Testnet SUI with `walrus get-wal` | Real cost |
 | Blob durability | Testnet resets possible | Production grade |
 | Use case | Development, staging | Production |
 

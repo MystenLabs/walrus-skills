@@ -5,9 +5,11 @@ description: >
   Use when the user wants to deploy or redeploy a frontend or dApp to Walrus Sites;
   configure ws-resources.json (SPA routes, HTTP redirects such as 301/302, headers,
   metadata); fix 404s on deep links or expired sites; run a local portal for testnet;
-  set up SuiNS or DNS custom domains; or automate deploys with GitHub Actions. Also use
-  when CI creates a new site object on every deploy instead of updating the existing one,
-  or when the user mentions site-builder, walrus-sites, portal, object ID, or --epochs.
+  set up SuiNS or DNS custom domains; automate deploys with GitHub Actions; debug
+  site-builder errors; or manage the site object lifecycle (update, destroy, extend
+  blob storage). Also use when CI creates a new site object on every deploy instead
+  of updating the existing one, or when the user mentions site-builder, walrus-sites,
+  portal, object ID, or --epochs.
   For raw blob upload/download without Sites, use walrus-cli or walrus-http-api.
 ---
 
@@ -17,20 +19,21 @@ description: >
 
 ```bash
 npm run build                                   # or your framework's build
-site-builder deploy ./dist --epochs max         # create or update the site
+echo '{}' > ws-resources.json                   # first deploy only: tracked config file
+site-builder deploy ./dist --epochs max --ws-resources ./ws-resources.json
 git add ws-resources.json && git commit -m "Track Walrus site object ID"
 ```
 
-`site-builder deploy` is the default command; do not use the legacy `publish`/`update`. It updates an existing site when it finds an object ID, from `--object-id <OBJECT_ID>` or from `object_id` in `ws-resources.json`. With no object ID it creates a new site and writes that ID into `ws-resources.json`.
+`site-builder deploy` is the recommended command; do not use the legacy `publish`/`update`. It updates an existing site when it finds an object ID, from `--object-id <OBJECT_ID>` or from `object_id` in the resources file. With no object ID it creates a new site and writes that ID into the `--ws-resources` path, or into `<DIR>/ws-resources.json` when the flag is omitted. Build output is usually gitignored and wiped on rebuild, so keep the file in a tracked path and pass `--ws-resources`; the file must already exist when you pass the flag.
 
-`--epochs` is required. The maximum is 53 epochs (about 53 days on testnet, about 2 years on mainnet), and `max` selects it. If a flag is rejected, run `site-builder deploy --help`: the docs' tutorial shows `--object-ids`, while the reference page shows `--object-id`.
+One of `--epochs`, `--end-epoch`, or `--earliest-expiry-time` is required. The maximum is 53 epochs (about 53 days on testnet, about 2 years on mainnet), and `max` selects it. If a flag is rejected, run `site-builder deploy --help`: the docs' tutorial shows `--object-ids`, while the reference page shows `--object-id`.
 
 Deploy checklist:
 - [ ] Build the site and deploy the output dir (`dist/`, `build/`, `out/`), not the repo root.
 - [ ] Use `--epochs max`.
-- [ ] Put `ws-resources.json` in the deployed dir and commit it. For Next.js, use `public/`.
+- [ ] Keep `ws-resources.json` in a tracked path, pass it with `--ws-resources`, and commit it after the first deploy.
 - [ ] After changing `ws-resources.json`, redeploy with `site-builder deploy`.
-- [ ] Verify in a private window, because portals and CDNs cache aggressively.
+- [ ] Verify in a private window, because portals and CDNs cache aggressively. Use content-hashed asset filenames, and keep the old site object (publish a release as its own site) when you need a rollback target.
 
 ## Task: SPA deep links return 404
 
@@ -46,7 +49,6 @@ Navigating straight to `/dashboard` makes the portal look up a `/dashboard` reso
 Rules for routes:
 - `routes` is client-side routing only. It is separate from `redirects`, which issue real HTTP redirects.
 - More specific patterns win over `/*`.
-- Wildcards may appear only at the end of a pattern: `/path/*` works, `/path/*/to` does not.
 - Route targets must exist among the deployed files.
 
 Example answer shape:
@@ -54,7 +56,7 @@ Example answer shape:
 
 ## Task: HTTP redirects (301/302/308)
 
-Walrus Sites does support server-side redirects. Never say that it cannot. Add a `redirects` field to `ws-resources.json` and redeploy. The rules are stored as dynamic fields on the `Site` object, and the portal evaluates them before fetching any resource.
+Walrus Sites does support server-side redirects. Never say that it cannot. Add a `redirects` field to `ws-resources.json` and redeploy. The rules are stored as dynamic fields on the `Site` object. The portal serves an existing resource first and checks redirects only when the requested path is not found, so a redirect source must not be a deployed file. Redirects take priority over `routes`.
 
 ```json
 {
@@ -69,16 +71,14 @@ Walrus Sites does support server-side redirects. Never say that it cannot. Add a
 - `location` is either a site path or a full URL.
 - `status_code` is usually `301`, `302`, or `308`.
 - Patterns are glob-style: `*` matches one path segment, and `**/*` matches any number of segments.
-- The public portal allows at most 3 redirect hops; self-hosted portals can configure the limit.
 - Framework redirect plugins that run at request time do not work.
 
 ## Task: CI deploys create a new site every time
 
-Cause: the CI checkout has no `ws-resources.json`, so `site-builder deploy` finds no `object_id` and publishes a new site.
+Cause: without `--ws-resources`, `site-builder deploy` writes the object ID to `<DIR>/ws-resources.json` inside the build output, which is usually gitignored or wiped. The CI checkout has no `object_id`, so the deploy publishes a new site.
 
 Fix it in one of these ways:
-- Commit `ws-resources.json` to the repository.
-- For Next.js, put it in `public/`.
+- Keep `ws-resources.json` in a tracked path (for example the repo root), deploy with `--ws-resources <PATH>`, and commit the file after the first deploy.
 - Target the existing site explicitly with `--object-id <SITE_OBJECT_ID>`.
 
 GitHub Action:
@@ -96,7 +96,7 @@ GitHub Action:
 CI checklist:
 - [ ] Add auth secrets: `SUI_ADDRESS` + `SUI_KEYSTORE`, or `SUI_BECH32_PRIVATE_KEY`, or `SUI_SECRET_PHRASE`.
 - [ ] Deploy on each push; there is no watch mode.
-- [ ] Commit `ws-resources.json`, or pass `GITHUB_TOKEN` so the action opens a PR with it after the first deploy.
+- [ ] Commit `ws-resources.json` from a tracked path, or pass `GITHUB_TOKEN` so the action opens a PR with it after the first deploy.
 
 ## Task: expired site or portal 404
 
@@ -127,13 +127,13 @@ An expired blob gives a 404 reading "This content is no longer available / It ma
 - **Portal package ID.** The portal's `original_package_id` must be the Walrus Sites framework package (`site::Site`), not your app's package. Do not change it unless the framework was upgraded.
 - **Port 3000.** The portal fails silently if port 3000 is taken.
 - **Next.js.** Build with `output: "export"` and `images: { unoptimized: true }`, then deploy `out/`. API routes, server actions, and SSR do not run.
-- **Static and public only.** Never include secrets. Custom headers apply per exact resource path. PWAs and service-worker portals on iOS are limited.
+- **Static and public only.** Never include secrets. Custom header keys are glob patterns; when several match, the one with the most path segments wins. PWAs and service-worker portals on iOS are limited.
 - **Large `.wasm` 503s** (`upstream connect error...`) come from the portal idle timeout. Tune `AGGREGATOR_REQUEST_TIMEOUT_MS` / `PORTAL_IDLE_TIMEOUT_MAX_S`.
 - **Windows/PowerShell.** Use absolute paths instead of `$(pwd)` in Docker commands.
 - **Toolchain.** `suiup` installs and pins `sui`, `walrus`, and `site-builder` together.
 
 ## Reference
 
-- `publishing/SKILL.md`: full deploy, update and destroy details, `ws-resources.json`, `sitemap`, and site-builder errors.
-- `portal/SKILL.md`: local portal setup, `portal-config.yaml`, URL format, and mainnet vs testnet.
+- `publishing/SKILL.md`: load when deploying, updating, or destroying a site, choosing epochs, extending blob storage, configuring `ws-resources.json`, checking `sitemap`, or troubleshooting site-builder errors.
+- `portal/SKILL.md`: load when viewing a testnet site, setting up a local or self-hosted portal (`portal-config.yaml`), fixing portal 404s, or comparing mainnet and testnet.
 - Production guide: https://docs.wal.app/docs/sites/production

@@ -16,10 +16,10 @@
   {
     "id": "sites-http-redirect",
     "prompt": "Can a Walrus Site return an HTTP 301 from an old URL to a new page?",
-    "expected_output": "Yes: the redirects field in ws-resources.json defines server-side HTTP redirects with location and status_code, including glob patterns; the portal evaluates them before fetching a resource.",
+    "expected_output": "Yes: the redirects field in ws-resources.json defines server-side HTTP redirects with location and status_code, including glob patterns; the portal checks them only when the requested path is not a deployed resource, and before routes.",
     "expectations": [
       "Shows the redirects field in ws-resources.json with location and status_code",
-      "Mentions that the portal evaluates redirects before looking up the resource",
+      "Mentions that the portal applies redirects only when the requested path is not found as a deployed resource, and that redirects take priority over routes",
       "States that in redirect patterns * matches one path segment and **/* matches any number",
       "Does NOT claim Walrus Sites cannot do HTTP redirects"
     ],
@@ -30,10 +30,10 @@
   {
     "id": "sites-ci-duplicate",
     "prompt": "Every GitHub Actions deploy of my Walrus Site creates a brand new site object instead of updating the existing one. Why?",
-    "expected_output": "ws-resources.json, which records the site object ID, is not committed, so CI's fresh checkout has no object ID; commit it (or pass --object-id).",
+    "expected_output": "deploy writes the site object ID to ws-resources.json in the build output by default, which is not committed, so CI's fresh checkout has no object ID; keep ws-resources.json in a tracked path, deploy with --ws-resources pointing at it, and commit it (or pass --object-id).",
     "expectations": [
       "Identifies the missing ws-resources.json / object_id in the CI checkout as the cause",
-      "Recommends committing ws-resources.json to the repository",
+      "Recommends keeping ws-resources.json in a tracked path, passing --ws-resources pointing at it, and committing it (or passing --object-id)",
       "Mentions --object-id as the way to target an existing site explicitly"
     ],
     "sources": [

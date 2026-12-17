@@ -134,7 +134,7 @@ Without this, direct navigation to `/borrows` or any client-side route returns 4
 }
 ```
 
-Header keys are exact resource paths from the root (no wildcards), and each path that needs custom headers must be listed. The headers live on the site object on Sui: editing `ws-resources.json` changes nothing until you run `site-builder deploy` again. Common uses are `Content-Type` overrides, `Cache-Control`, `Content-Disposition`, and `Content-Encoding` for pre-compressed assets.
+Header keys are glob patterns matched against resource paths from the root; when several keys match a resource, the most specific one (most path segments) wins. The headers live on the site object on Sui: editing `ws-resources.json` changes nothing until you run `site-builder deploy` again. Common uses are `Content-Type` overrides, `Cache-Control`, `Content-Disposition`, and `Content-Encoding` for pre-compressed assets.
 
 ### HTTP redirects
 
@@ -147,7 +147,7 @@ Header keys are exact resource paths from the root (no wildcards), and each path
 }
 ```
 
-Server-side redirects evaluated by the portal before any resource lookup; `*` matches one segment, `**/*` any number; `location` may be a site path or a full URL. Distinct from `routes`, which only maps client-side paths to deployed resources.
+Server-side redirects that the portal checks only when the requested path is not a deployed resource, before `routes`; `*` matches one segment, `**/*` any number; `location` may be a site path or a full URL. Distinct from `routes`, which only maps client-side paths to deployed resources.
 
 ## Debugging with `site-builder sitemap`## Debugging with `site-builder sitemap`
 
