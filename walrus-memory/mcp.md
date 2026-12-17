@@ -64,7 +64,7 @@ MCP servers load at startup. Fully quit and reopen (Cmd+Q on macOS). First launc
 |------|-------------|
 | `memwal_remember` | Store a memory (text, optional namespace) |
 | `memwal_remember_bulk` | Store multiple memories in a single call |
-| `memwal_remember_status` | Poll a remember job until it settles with a `blob_id` |
+| `memwal_remember_status` | Check whether remember jobs (`job_id` or `job_ids`) have landed: returns the `blob_id`, still uploading, or failed. Not yet served by every relayer |
 | `memwal_recall` | Search memories by natural language query |
 | `memwal_analyze` | Extract facts from text and store each separately |
 | `memwal_restore` | Rebuild vector index from Walrus for a namespace |
