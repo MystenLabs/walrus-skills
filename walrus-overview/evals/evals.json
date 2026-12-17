@@ -17,12 +17,12 @@
   {
     "id": "overview-blob-id-vs-object-id",
     "prompt": "What is the difference between a blob ID and a Sui object ID in Walrus?",
-    "expected_output": "Blob ID is a content hash (URL-safe base64) for reading. Object ID is a Sui hex ID for lifecycle operations. Same content = same blob ID but different object IDs per upload.",
+    "expected_output": "Blob ID is a content hash (URL-safe base64) for reading. Object ID is a Sui hex ID for lifecycle operations. Same content = same blob ID; each new registration gets its own object ID.",
     "expectations": [
       "Explains blob ID is content-addressed (derived from blob content)",
       "Explains object ID is a Sui on-chain identifier (0x... hex)",
       "States that same content produces the same blob ID",
-      "States that each upload creates a different object ID even for identical content",
+      "States that each new registration gets its own object ID even for identical content (the blob ID is the same)",
       "Clarifies blob ID is for reading, object ID is for lifecycle operations (extend, delete, share)"
     ],
     "sources": [
