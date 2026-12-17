@@ -23,7 +23,7 @@ description: >
   - access patterns: allowlist, token gate and time lock
   - session signing and the Seal error table
 - Load the uploading skills (`walrus-cli`, `walrus-ts-sdk`, `walrus-http-api`) when the user is ready to store the ciphertext.
-- Load `walrus-move-integration` for the onchain side of Seal access policies, `walrus-blob-lifecycle` for managing encrypted blob lifetimes and `walrus-troubleshooting` (Seal errors section) for Seal error messages and fixes.
+- Load `walrus-move-integration` for the onchain side of Seal access policies, `walrus-blob-lifecycle` for managing encrypted blob lifetimes and `walrus-troubleshooting` (Seal errors section) for the missing-sender error. The full Seal error table is in `seal-sdk.md`.
 
 ## Core facts (state these plainly)
 
@@ -76,7 +76,7 @@ const sealClient = new SealClient({
   suiClient,
   serverConfigs: [
     // A testnet key server. Add more entries for t-out-of-n threshold decryption.
-    { objectId: '0xb35a7228d8cf224ad1e828c0217c95a5153bafc2906d6f9c178197dce26fbcf8', weight: 1 },
+    { objectId: '0x73d05d62c18d9374e3ea529e8e0ed6161da1a141a94d3f76ae3fe4e99356db75', weight: 1 }, // mysten-testnet-1
   ],
   verifyKeyServers: false,
 });

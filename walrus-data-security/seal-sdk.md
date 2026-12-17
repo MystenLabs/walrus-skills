@@ -35,7 +35,7 @@ const sealClient = new SealClient({
   suiClient,
   // Required: one entry per key server. Key servers are network-specific.
   serverConfigs: [
-    { objectId: '0xb35a7228d8cf224ad1e828c0217c95a5153bafc2906d6f9c178197dce26fbcf8', weight: 1 },
+    { objectId: '0x73d05d62c18d9374e3ea529e8e0ed6161da1a141a94d3f76ae3fe4e99356db75', weight: 1 }, // mysten-testnet-1
   ],
   verifyKeyServers: false,
 });
@@ -137,15 +137,15 @@ Fetching decryption keys does not prompt the wallet once per key server. The app
 | `Transaction was not signed by the correct sender` | Missing `tx.setSender(address)` or sender mismatch | Set `tx.setSender(userAddress)` before passing to Seal |
 | `NoAccessError` | The key server's dry run of your `seal_approve` PTB aborted or did not succeed, so the policy denied this requester | Check that the policy allows the sender address and that the PTB arguments (ID, policy object) are correct |
 | `InvalidPTBError` | The PTB is not only `seal_approve*` Move calls in one package, with a non-empty ID as the first argument | Build the PTB from `seal_approve*` calls only, with `tx.build({ client, onlyTransactionKind: true })` |
-| `ExpiredSessionKeyError` | The session key's TTL has passed (key server `InvalidCertificate`) | Create a new `SessionKey` and have the user sign its personal message again |
+| `ExpiredSessionKeyError` | The session key has expired (checked by the SDK, and by the key server as `InvalidCertificate`), or the key server rejected its TTL or creation time, for example because of clock skew | Create a new `SessionKey` and have the user sign its personal message again |
 | `InvalidParameterError` | The PTB references an object the full node has not seen yet, for example a newly created one | Retry after the object is available on the full node |
 | `InvalidThresholdError` | `threshold` is greater than the total weight of `serverConfigs` | Lower the threshold or add key servers |
-| `TooManyFailedFetchKeyRequestsError` | Enough key servers failed that the threshold can no longer be reached | Check key server availability and the underlying server errors, then retry |
+| Majority key-server error (for example `NoAccessError`) | When too many key servers fail for the threshold to be reached, `fetchKeys` throws the most common error among their responses | Fix the underlying error. If servers were unavailable, check key server status and retry |
 | `DecryptionError` | Symmetric decryption failed (AES-GCM failure or HMAC mismatch) | Check that you are decrypting the complete, unmodified ciphertext bytes |
 
 ## Limitations
 
-- **Not for highly sensitive data.** Seal should not be used for a user's wallet keys, regulated personal data like PHI (personal health information), or local, state or federal government-level secret data. Seal assumes threshold trust among key servers.
+- **Not for highly sensitive data.** Seal should not be used for a user's wallet keys, regulated personal data like PHI (personal health information), or local, state or federal government-level secret data. Seal's docs list this as a non-goal: capabilities for such use cases do not exist yet.
 - **Key servers must be online for decryption.** If fewer than the threshold number of key servers are available, decryption fails.
 - **Ciphertext is still public on Walrus.** The encrypted blob is visible to anyone. Security relies entirely on the encryption, not on obscurity.
 - **Self-hosting key servers is possible but complex.** The Docker image is at `ghcr.io/mystenlabs/seal/key-server`. Check the Seal docs for setup instructions.
