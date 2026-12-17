@@ -31,7 +31,7 @@ One of `--epochs`, `--end-epoch`, or `--earliest-expiry-time` is required. The m
 Deploy checklist:
 - [ ] Build the site and deploy the output dir (`dist/`, `build/`, `out/`), not the repo root.
 - [ ] Use `--epochs max`.
-- [ ] Keep `ws-resources.json` in a tracked path, pass it with `--ws-resources`, and commit it after the first deploy.
+- [ ] Keep `ws-resources.json` in a tracked path, pass it with `--ws-resources`, and commit it after the first deploy. (The docs' alternative, `ws-resources.json` in Next.js `public/`, needs the written `object_id` copied back by hand.)
 - [ ] After changing `ws-resources.json`, redeploy with `site-builder deploy`.
 - [ ] Verify in a private window, because portals and CDNs cache aggressively. Use content-hashed asset filenames, and keep the old site object (publish a release as its own site) when you need a rollback target.
 
@@ -52,7 +52,7 @@ Rules for routes:
 - Route targets must exist among the deployed files.
 
 Example answer shape:
-> Add `"routes": { "/*": "/index.html" }` to `ws-resources.json` in your build output, then run `site-builder deploy ./dist --epochs max` again. Routes are client-side only (unlike `redirects`), and a more specific route such as `/docs/*` takes precedence over `/*`.
+> Add `"routes": { "/*": "/index.html" }` to your tracked `ws-resources.json`, then redeploy with `site-builder deploy ./dist --epochs max --ws-resources ./ws-resources.json`. Routes are client-side only (unlike `redirects`), and a more specific route such as `/docs/*` takes precedence over `/*`.
 
 ## Task: HTTP redirects (301/302/308)
 
@@ -78,7 +78,7 @@ Walrus Sites does support server-side redirects. Never say that it cannot. Add a
 Cause: without `--ws-resources`, `site-builder deploy` writes the object ID to `<DIR>/ws-resources.json` inside the build output, which is usually gitignored or wiped. The CI checkout has no `object_id`, so the deploy publishes a new site.
 
 Fix it in one of these ways:
-- Keep `ws-resources.json` in a tracked path (for example the repo root), deploy with `--ws-resources <PATH>`, and commit the file after the first deploy.
+- Keep `ws-resources.json` in a tracked path (for example the repo root), deploy with `--ws-resources <PATH>` (the GitHub Action's `WS_RESOURCES` input), and commit the file after the first deploy.
 - Target the existing site explicitly with `--object-id <SITE_OBJECT_ID>`.
 
 GitHub Action:
@@ -87,6 +87,7 @@ GitHub Action:
 - uses: MystenLabs/walrus-sites-github-actions/deploy@v3
   with:
     DIST: ./dist
+    WS_RESOURCES: ./ws-resources.json
     SUI_NETWORK: testnet
     EPOCHS: 30
     SUI_ADDRESS: ${{ secrets.SUI_ADDRESS }}

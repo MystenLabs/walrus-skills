@@ -149,7 +149,7 @@ Header keys are glob patterns matched against resource paths from the root; when
 
 Server-side redirects that the portal checks only when the requested path is not a deployed resource, before `routes`; `*` matches one segment, `**/*` any number; `location` may be a site path or a full URL. Distinct from `routes`, which only maps client-side paths to deployed resources.
 
-## Debugging with `site-builder sitemap`## Debugging with `site-builder sitemap`
+## Debugging with `site-builder sitemap`
 
 ```bash
 site-builder sitemap 0x<site-object-id>
