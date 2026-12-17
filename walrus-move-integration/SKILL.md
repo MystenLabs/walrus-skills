@@ -32,6 +32,13 @@ public struct WrappedBlob has key {
 public fun wrap(blob: Blob, ctx: &mut TxContext): WrappedBlob {
     WrappedBlob { id: object::new(ctx), blob }
 }
+
+/// `WrappedBlob` has no `store`, so a PTB cannot call `transfer::public_transfer` on it.
+/// Transfer it from this module instead.
+public fun wrap_and_keep(blob: Blob, ctx: &mut TxContext) {
+    let wrapped = wrap(blob, ctx);
+    transfer::transfer(wrapped, ctx.sender());
+}
 ```
 
 3. Build and publish:
@@ -44,7 +51,9 @@ sui client publish --skip-dependency-verification
 
 ## Set up Move.toml
 
-Use `edition = "2024"`, never `2024.beta`. Add the Walrus git dependency with the `subdir` for your network. Do **not** add a `Sui = { git = ... }` dependency or an `[addresses]` section, because the 2024 edition resolves the framework automatically.
+Use `edition = "2024"`, never `2024.beta`. Add the Walrus git dependency with the `subdir` for your network. Do **not** add a `Sui = { git = ... }` dependency or an `[addresses]` section, because the 2024 edition resolves the framework automatically. For general Move.toml configuration, see `sui-move-project`.
+
+The upstream example package (`docs/examples/move/walrus_dep/Move.toml`) still uses the older form: `edition = "2024.beta"`, an explicit `Sui` git dependency, and an `[addresses]` section. Do not copy those lines.
 
 Testnet example:
 
@@ -64,25 +73,27 @@ Choose `subdir` by network:
 
 Pin `rev` to a commit for production.
 
-Never hardcode package IDs. Look them up in the [Network Reference](https://docs.wal.app/docs/network-reference#package-ids). For Testnet, the latest version is also at the bottom of `testnet-contracts/walrus/Move.lock`.
+Never hardcode package IDs. Look them up in the [Network Reference](https://docs.wal.app/docs/network-reference#package-ids). The deployed IDs are also recorded as `original-id` and `published-at` in `testnet-contracts/walrus/Published.toml` (Testnet) and `mainnet-contracts/walrus/Published.toml` (Mainnet).
 
 Setup checklist:
 - [ ] `edition = "2024"`
 - [ ] Walrus git dependency with the correct network `subdir`
 - [ ] No explicit Sui dependency and no `[addresses]` section
 - [ ] `rev` pinned to a commit
-- [ ] Package IDs taken from the Network Reference or Move.lock
+- [ ] Package IDs taken from the Network Reference or Published.toml
 - [ ] `sui move build` succeeds
 
 ## Wrap a Blob
 
-Use the quick-start code. The wrapper needs `key` and `id: UID` created with `object::new(ctx)`, plus a `blob: Blob` field. After wrapping, only your module's functions can reach the blob, so you control who manages it and where it is transferred.
+Use the quick-start code. The wrapper needs `key` and `id: UID` created with `object::new(ctx)`, plus a `blob: Blob` field. After wrapping, only your module's functions can reach the blob, so you control who manages it and where it is transferred. Because `WrappedBlob` has `key` but not `store`, transfer it from your module with `transfer::transfer`, as `wrap_and_keep` does. For wrapping and ownership in general, see `object-model`.
+
+To share a blob under your own rules instead of the built-in `SharedBlob`, wrap it the same way and call `transfer::share_object` on the wrapper from your module. Your module's functions then decide who can extend, fund, or otherwise manage the blob.
 
 ## Check whether a blob is live
 
 Use these `walrus::blob` accessors together with the shared `System` object:
-- `certified_epoch(blob)` returns `&Option<u32>`. It stays `none` until Walrus certifies the blob.
-- `end_epoch(blob)` returns `u32`, the storage end epoch, which is exclusive.
+- `blob.certified_epoch()` returns `&Option<u32>`. It stays `none` until Walrus certifies the blob.
+- `blob.end_epoch()` returns `u32`, the storage end epoch, which is exclusive.
 - `system.epoch()` returns the current Walrus epoch.
 
 A blob is live when `certified_epoch` is `some` and `system.epoch()` is less than `end_epoch`.
@@ -93,14 +104,14 @@ Other accessors are `object_id`, `blob_id` (`u256`), `size`, `encoding_type`, `r
 
 ## Extend, delete, or burn a blob
 
-Extending and deleting go through `walrus::system` and take the shared `System` object.
+Extending and deleting go through `walrus::system` and take the shared `System` object. For the same operations from the CLI, see `walrus-blob-lifecycle`.
 
 | Call | Effect |
 |---|---|
-| `system::extend_blob(system, blob, extended_epochs, payment)` | Extends storage by `extended_epochs` and pays from a `Coin<WAL>` |
-| `system::extend_blob_with_resource(system, blob, extension)` | Extends using a `Storage` resource you already own, which must match the blob's size and last longer |
-| `system::delete_blob(system, blob)` | Consumes a **deletable** blob and returns its `Storage` resource for reuse |
-| `blob::burn(blob)` | Destroys the `Blob` object only; the data stays on Walrus and storage is **not** refunded |
+| `system::extend_blob(system, blob, extended_epochs, payment)` | Extends storage by `extended_epochs` and pays from a `Coin<WAL>`. Aborts unless the blob is certified and not expired |
+| `system::extend_blob_with_resource(system, blob, extension)` | Extends using a `Storage` resource you already own, which must match the blob's size and last longer. Aborts unless the blob is certified and not expired |
+| `system::delete_blob(system, blob)` | Consumes a **deletable** blob and returns its `Storage` resource for reuse. Aborts if the blob is expired |
+| `blob::burn(blob)` | Destroys the `Blob` object only; the data stays on Walrus and WAL storage is **not** refunded, though you reclaim the Sui storage rebate on the object |
 
 Metadata functions on `walrus::blob`: `insert_or_update_metadata_pair`, `remove_metadata_pair`, `add_metadata`, `take_metadata`.
 
@@ -113,7 +124,7 @@ Metadata functions on `walrus::blob`: `insert_or_update_metadata_pair`, `remove_
 - `fund(shared_blob, coin)` adds WAL.
 - `extend(shared_blob, system, extended_epochs, ctx)` extends the blob from the stored funds.
 
-The CLI equivalent is `walrus share --blob-obj-id <SUI_OBJ_ID>`.
+The CLI equivalent is `walrus share --blob-obj-id <SUI_OBJ_ID>` (see `walrus-blob-lifecycle`).
 
 Storage pools (preview) are also exposed on `walrus::system`. For those, see https://docs.wal.app/docs/system-overview/storage-pools.
 
@@ -124,4 +135,4 @@ This error means you built against contracts that do not match the deployed pack
 1. Fix the `subdir` so it matches the network.
 2. Set `rev` to a revision compatible with the deployed package.
 3. Remove the stale `Move.lock`: `rm Move.lock && sui move build`.
-4. If you get `EWrongVersion` (abort code 1) from `system::inner_mut`, you are calling through an old package ID after an upgrade. Switch to the current ID from the Network Reference.
+4. If you get `EWrongVersion` (abort code 1) from `system::inner` or `system::inner_mut`, you are calling through an old package ID after an upgrade. Switch to the current ID from the Network Reference.

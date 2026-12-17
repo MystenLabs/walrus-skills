@@ -266,13 +266,13 @@ const nextConfig: NextConfig = { serverExternalPackages: ['@mysten/walrus', '@my
 
 **Fix:** Check these in order:
 
-1. **Wrong `subdir` for the network.** Testnet uses `testnet-contracts/walrus`, mainnet uses `contracts/walrus`.
+1. **Wrong `subdir` for the network.** Testnet uses `testnet-contracts/walrus`, mainnet uses `mainnet-contracts/walrus`. `contracts/walrus` holds the in-development sources.
    ```toml
    # Testnet
    Walrus = { git = "https://github.com/MystenLabs/walrus.git", rev = "testnet", subdir = "testnet-contracts/walrus" }
 
    # Mainnet
-   Walrus = { git = "https://github.com/MystenLabs/walrus.git", rev = "main", subdir = "contracts/walrus" }
+   Walrus = { git = "https://github.com/MystenLabs/walrus.git", rev = "main", subdir = "mainnet-contracts/walrus" }
    ```
 
 2. **Wrong `rev`.** The commit must match what is deployed on-chain. Use the `testnet` branch for testnet, `main` for mainnet, or pin to a specific commit.

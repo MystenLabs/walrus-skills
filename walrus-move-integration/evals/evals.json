@@ -21,7 +21,7 @@
       "Uses edition = '2024' (not '2024.beta')",
       "Declares the Walrus package as a git dependency on MystenLabs/walrus with a subdir, using the testnet-contracts/walrus sources for Testnet",
       "Does NOT add an explicit Sui framework git dependency or an [addresses] section",
-      "Points at the Network Reference or the testnet-contracts Move.lock for current package IDs rather than hardcoding them"
+      "Points at the Network Reference or testnet-contracts/walrus/Published.toml (original-id, published-at) for current package IDs rather than hardcoding them"
     ],
     "sources": [
       "https://docs.wal.app/docs/examples/move",
