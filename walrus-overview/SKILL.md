@@ -24,7 +24,7 @@ A good answer covers each of these points:
 - [ ] It is a decentralized storage protocol built on Sui, where Sui is the coordination layer and not the data layer.
 - [ ] It has three actors:
   - **Clients** (CLI, SDK, HTTP) encode, distribute and register blobs.
-  - **Storage nodes**, run by independent operators (over 60 on Mainnet), hold slivers on shards and sign receipts.
+  - **Storage nodes**, run by independent operators, hold slivers on shards and sign receipts.
   - **The Sui blockchain** manages payments, storage resources, shard assignment and blob certification.
 - [ ] Storing works in these steps:
   1. The client encodes the blob with RedStuff into slivers across all shards (about 4.5x overhead).
@@ -36,8 +36,8 @@ A good answer covers each of these points:
 - [ ] The key properties are:
   - Public by default, so encrypt first if the data must be private.
   - Content-addressed.
-  - Tolerates the failure of up to 2/3 of nodes.
-  - Storage lasts at most 53 epochs. An epoch is 14 days on Mainnet, so the maximum is about 2 years, and blobs must be renewed to last longer.
+  - Tolerates up to 1/3 of shards being controlled by faulty or malicious storage nodes, as long as honest nodes manage more than 2/3.
+  - Storage lasts at most 53 epochs. An epoch is 14 days on Mainnet (1 day on Testnet), so the Mainnet maximum is about 2 years, and blobs must be renewed to last longer.
   - A blob can be at most about 13.6 GiB.
 
 When comparing with S3: Walrus has no single controlling operator, provides cryptographic verification, is public rather than private by default, stores flat blobs with no directories, and charges per epoch in WAL and SUI. It replaces only the object-storage part of a cloud stack.
@@ -48,7 +48,7 @@ When comparing with S3: Walrus has no single controlling operator, provides cryp
 |---|---------|---------------|
 | Format | URL-safe base64 (`M4hsZGQ1oCk...`) | `0x...` hex, the on-chain `Blob` object |
 | Derived from | Blob content (content-addressed) | The Sui transaction |
-| Same content uploaded twice | **Same** blob ID | **Different** object ID for each upload |
+| Same content uploaded twice | **Same** blob ID | Each new registration gets its own object ID. A store can instead reuse an existing certified blob (already permanent with enough lifetime, or owned by your wallet) and create no new object. |
 | Used for | Reading | Lifecycle operations: extend, delete, share, burn |
 | Store response field | `blobId` | `blobObject.id` |
 
@@ -59,7 +59,7 @@ When comparing with S3: Walrus has no single controlling operator, provides cryp
 | Web app or JS/TS code | TypeScript SDK (`walrus-ts-sdk`) |
 | Browser upload | SDK + **upload relay**, because a browser cannot open connections to every storage node to distribute slivers itself (the relay may charge a tip) |
 | Server with a funded wallet | TypeScript SDK, which writes to storage nodes directly |
-| Users hold no SUI or WAL | Your own authenticated publisher, an upload relay, or the SDK with a backend signer (`walrus-http-api`) |
+| Users hold no SUI or WAL | Your own authenticated publisher, or the SDK with a backend signer (`walrus-http-api`). An upload relay never pays: the client still registers, certifies and pays on Sui, so a relay fits callers that hold a wallet, or wallet-less users only when your app signs and funds for them. |
 | Reads only | Aggregator. Many free public aggregators exist on both networks. |
 | Terminal or CI | `walrus store` or `walrus json` (`walrus-cli`) |
 | Any language over HTTP | Publisher/aggregator REST API (`walrus-http-api`) |
@@ -90,3 +90,4 @@ User: "I want to store files on Walrus from my web app. Should I use the CLI, HT
 | Static sites (`site-builder`) | `walrus-sites` |
 | Encryption (for example Seal) | `walrus-data-security` |
 | Errors | `walrus-troubleshooting` |
+| Persistent memory for AI agents (Walrus Memory / MemWal) | `walrus-memory` |
