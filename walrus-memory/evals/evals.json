@@ -35,10 +35,10 @@
   {
     "id": "memory-mcp-setup",
     "prompt": "How do I set up Walrus Memory MCP in Claude Code?",
-    "expected_output": "Run npx login command, then claude mcp add. Shows the exact command and explains the auth flow.",
+    "expected_output": "Recommends installing the MemWal plugin (claude plugin marketplace add + claude plugin install memwal@memwal-plugins), with claude mcp add as the MCP-only alternative. Explains sign-in through the memwal_login tool or the memwal-mcp login CLI.",
     "expectations": [
-      "Shows the login command: npx -y @mysten-incubation/memwal-mcp login --prod",
-      "Shows the Claude Code command: claude mcp add --scope user memwal -- npx -y @mysten-incubation/memwal-mcp",
+      "Shows the plugin install (claude plugin install memwal@memwal-plugins) or the MCP-only command (claude mcp add --scope user memwal -- npx -y @mysten-incubation/memwal-mcp); credit either, and recommending the plugin is correct",
+      "Explains signing in, either by asking the agent to run the memwal_login tool or by running npx -y @mysten-incubation/memwal-mcp login in a terminal",
       "Mentions restarting the client after adding",
       "Names memwal_remember and memwal_recall as MCP tools the server exposes"
     ],
