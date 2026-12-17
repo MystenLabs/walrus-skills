@@ -69,8 +69,8 @@ Blobs are deletable by default. Add `--permanent` to prevent deletion before exp
 All blobs are public, so encrypt sensitive data first.
 
 The client avoids redundant work:
-- The store stops with nothing uploaded and no new object (`AlreadyCertified`) only if the blob is already certified as permanent with enough lifetime (checked when you store with `--permanent`), or your wallet already owns a certified blob object for it with enough lifetime. `--force` skips the status check and creates a new certification.
-- Otherwise, if the blob is already certified (for example a deletable blob owned by someone else, or one with too little lifetime), the client registers it anew, skips sending slivers, and only collects the certificate.
+- The store stops with nothing uploaded and no new object (`AlreadyCertified`) only if you store with `--permanent` and the blob is already certified as permanent with enough lifetime, or your wallet already owns a certified blob object for it of the same kind (deletable or permanent) with enough lifetime. If that owned blob's lifetime is too short, the client extends it instead of registering a new one. `--force` skips the status check and ignores owned certified blobs, so it always creates a new certification.
+- Otherwise, if the blob is already certified network-wide (for example a deletable blob owned by someone else, or a permanent blob when you store a deletable one), the client registers a new blob object and pays for its storage, but skips sending slivers and only collects the certificate.
 - It reuses a suitable storage resource already in your wallet instead of buying a new one.
 
 ## Reading blobs
