@@ -128,24 +128,13 @@ The `seal::approve(id, ctx)` call at the end signals to the key servers that thi
 
 ## Session signing
 
-Seal decryption requires the wallet to sign multiple transactions (one per key server in the threshold). To avoid prompting the user for each signature:
-
-- **Wallets with session signing support:** The wallet signs once for a session, and subsequent signatures happen automatically.
-- **Wallets without session support:** The user must approve each signature individually. This creates a poor UX for high-threshold configurations.
-
-If the wallet does not support sessions, you get:
-```
-Connected wallet does not support Seal session signing
-```
-
-**Workaround:** Implement a manual approval flow, or recommend users switch to a wallet that supports Seal sessions.
+Fetching decryption keys does not prompt the wallet once per key server. The app creates a `SessionKey` for the package with a TTL (for example, `ttlMin: 10`). The user signs its personal message once (`sessionKey.getPersonalMessage()`, then `sessionKey.setPersonalMessageSignature(signature)`). Until the TTL expires, the session key can retrieve multiple decryption keys for that package without further confirmation. See [Using Seal](https://seal-docs.wal.app/UsingSeal).
 
 ## Common errors
 
 | Error | Cause | Fix |
 |-------|-------|-----|
 | `Transaction was not signed by the correct sender` | Missing `tx.setSender(address)` or sender mismatch | Set `tx.setSender(userAddress)` before passing to Seal |
-| `Connected wallet does not support Seal session signing` | Wallet does not implement session protocol | Use a compatible wallet or manual per-signature approval |
 | `PolicyNotFound` | The policy object ID is wrong or on the wrong network | Verify the policy object exists on the target network |
 | `ThresholdNotMet` | Not enough key servers responded | Retry; some key servers may be temporarily unavailable |
 | `DecryptionFailed` | Ciphertext was not encrypted with this policy | Verify the policy ID matches what was used during encryption |
