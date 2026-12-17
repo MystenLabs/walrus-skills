@@ -38,14 +38,14 @@ Public publishers exist only on Testnet: `https://publisher.walrus-testnet.walru
 | Parameter | Effect | Default |
 |---|---|---|
 | `epochs` | Storage epochs. Always set it explicitly. | 1 |
-| `deletable=true` | Deprecated since 1.35 and has no effect. Blobs are deletable by default. | No-op |
+| `deletable=true` | Deprecated since 1.35. Blobs are deletable by default. The flag does nothing, except that combining it with `permanent=true` returns 400. | No-op |
 | `permanent=true` | The blob cannot be deleted before expiry | Must be explicit |
 | `send_object_to=<address>` | Sends the resulting `Blob` Sui object to another address | Publisher's wallet |
 | `reuse_resources=true` | Reuses storage or blob objects the publisher wallet already owns | `false`. Keep it off when concurrent stores share one wallet. |
 
 A store response has one of two shapes, and both mean success:
 - `newlyCreated` contains `blobObject.blobId`, `blobObject.id` (the Sui object ID), `blobObject.storage.endEpoch`, `resourceOperation`, and `cost`.
-- `alreadyCertified` is returned when identical content already has sufficient lifetime. It contains `blobId`, `endEpoch`, and either `event` (`txDigest` and `eventSeq`, which you can look up on Suiscan) or `object`, the blob object ID (when the blob is deletable, already certified, and owned by the publisher wallet).
+- `alreadyCertified` contains `blobId` and `endEpoch`, plus either `event` (`txDigest` and `eventSeq`, which you can look up on Suiscan) or `object` (the blob object ID). A publisher returns it with `event` when you pass `permanent=true` and the content is already certified as permanent with sufficient lifetime, and with `object` when you pass `reuse_resources=true` and the publisher wallet already owns a certified deletable blob for that content with sufficient lifetime. With default parameters, a store always returns `newlyCreated`.
 
 `storageSize` is about 66 MB even for a tiny blob, because each blob carries about 64 MB of fixed metadata overhead. Metadata cost dominates for blobs under about 10 MB. Use quilts for many small blobs.
 
@@ -97,5 +97,5 @@ Pitfalls:
 
 - **404 right after upload:** a CDN cached the 404 before the blob propagated. Retry with backoff.
 - **`503 BLOB_UNAVAILABLE`:** the blob is temporarily unretrievable. This is retryable, so retry with backoff.
-- **`413 Payload Too Large`:** the publisher's `--max-body-size` defaults to 10 MiB. Use the CLI, the TypeScript SDK, or your own publisher with a higher `--max-body-size`.
+- **`413 Payload Too Large`:** the publisher's `--max-body-size` (in KiB) defaults to 10240 (10 MiB). Use the CLI, the TypeScript SDK, or your own publisher with a higher `--max-body-size`.
 - **Outdated aggregator URLs:** `aggregator.walrus.site` and `aggregator.devnet.walrus.space` are old. Use the URLs listed above.
