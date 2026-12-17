@@ -135,9 +135,13 @@ Fetching decryption keys does not prompt the wallet once per key server. The app
 | Error | Cause | Fix |
 |-------|-------|-----|
 | `Transaction was not signed by the correct sender` | Missing `tx.setSender(address)` or sender mismatch | Set `tx.setSender(userAddress)` before passing to Seal |
-| `PolicyNotFound` | The policy object ID is wrong or on the wrong network | Verify the policy object exists on the target network |
-| `ThresholdNotMet` | Not enough key servers responded | Retry; some key servers may be temporarily unavailable |
-| `DecryptionFailed` | Ciphertext was not encrypted with this policy | Verify the policy ID matches what was used during encryption |
+| `NoAccessError` | The key server's dry run of your `seal_approve` PTB aborted or did not succeed, so the policy denied this requester | Check that the policy allows the sender address and that the PTB arguments (ID, policy object) are correct |
+| `InvalidPTBError` | The PTB is not only `seal_approve*` Move calls in one package, with a non-empty ID as the first argument | Build the PTB from `seal_approve*` calls only, with `tx.build({ client, onlyTransactionKind: true })` |
+| `ExpiredSessionKeyError` | The session key's TTL has passed (key server `InvalidCertificate`) | Create a new `SessionKey` and have the user sign its personal message again |
+| `InvalidParameterError` | The PTB references an object the full node has not seen yet, for example a newly created one | Retry after the object is available on the full node |
+| `InvalidThresholdError` | `threshold` is greater than the total weight of `serverConfigs` | Lower the threshold or add key servers |
+| `TooManyFailedFetchKeyRequestsError` | Enough key servers failed that the threshold can no longer be reached | Check key server availability and the underlying server errors, then retry |
+| `DecryptionError` | Symmetric decryption failed (AES-GCM failure or HMAC mismatch) | Check that you are decrypting the complete, unmodified ciphertext bytes |
 
 ## Limitations
 
