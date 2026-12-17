@@ -23,6 +23,7 @@ description: >
   - access patterns: allowlist, token gate and time lock
   - session signing and the Seal error table
 - Load the uploading skills (`walrus-cli`, `walrus-ts-sdk`, `walrus-http-api`) when the user is ready to store the ciphertext.
+- Load `walrus-move-integration` for the onchain side of Seal access policies, `walrus-blob-lifecycle` for managing encrypted blob lifetimes and `walrus-troubleshooting` (Seal errors section) for Seal error messages and fixes.
 
 ## Core facts (state these plainly)
 
@@ -33,7 +34,7 @@ description: >
   - Walrus does not let you choose which storage nodes or geographic regions hold your data.
   - Each blob is erasure-coded into slivers that are distributed across all shards.
   - A Sui smart contract assigns shards to storage nodes.
-  - Do not store personal or regulated data in the clear. Encrypt it, keep the plaintext and the keys off Walrus, and store only what you accept as permanently public.
+  - Do not store personal or regulated data in the clear. Encrypt it on the client, keep the plaintext and the keys off Walrus, and store only what you accept as permanently public. Seal is not intended for regulated personal data such as PHI (see Common mistakes).
 - **Deletion is not privacy.** Copies can persist in caches, on past storage nodes or in user downloads. Encryption is the only reliable privacy mechanism.
 
 ## Availability and integrity guarantees
@@ -54,7 +55,7 @@ Seal is threshold encryption: no single party holds the full decryption key. The
 The flow is:
 1. Encrypt locally.
 2. Store the ciphertext on Walrus.
-3. Readers ask Seal key servers to decrypt, and the key servers check `seal_approve`.
+3. Readers request decryption keys from Seal key servers. Each key server checks `seal_approve` and, if access is allowed, returns a derived key. The client decrypts locally.
 
 The encrypted blob stays public on Walrus; only decryption is gated.
 
@@ -64,20 +65,31 @@ npm install @mysten/seal
 
 ```typescript
 import { SealClient } from '@mysten/seal';
-import { SuiClient, getFullnodeUrl } from '@mysten/sui/client';
+import { SuiGrpcClient } from '@mysten/sui/grpc';
 
-const suiClient = new SuiClient({ url: getFullnodeUrl('mainnet') });
-const sealClient = new SealClient({ suiClient, network: 'mainnet' });
+const suiClient = new SuiGrpcClient({
+  network: 'testnet',
+  baseUrl: 'https://fullnode.testnet.sui.io:443',
+});
+
+const sealClient = new SealClient({
+  suiClient,
+  serverConfigs: [
+    // A testnet key server. Add more entries for t-out-of-n threshold decryption.
+    { objectId: '0xb35a7228d8cf224ad1e828c0217c95a5153bafc2906d6f9c178197dce26fbcf8', weight: 1 },
+  ],
+  verifyKeyServers: false,
+});
 ```
 
 Key server object IDs differ between testnet and mainnet. Take the current values from https://seal-docs.wal.app/.
 
 ## Common mistakes
 
-- **Missing sender on the PTB.** Call `tx.setSender(address)` on the PTB before passing it to Seal, and make the sender match the address requesting decryption. If you skip this, decryption fails with `Transaction was not signed by the correct sender`. This is the most common Seal error.
-- **`Connected wallet does not support Seal session signing`.** The user must approve each signature individually or switch to a wallet that supports sessions.
+- **Missing sender on the PTB.** Call `tx.setSender(address)` on the PTB before passing it to Seal, and make the sender match the address requesting decryption. If you skip this, decryption fails with `Transaction was not signed by the correct sender`.
+- **Expecting a wallet prompt per key.** A `SessionKey` needs one personal-message signature from the user. After that it can fetch keys for the package without further confirmation until its TTL expires.
 - **Treating Seal as Walrus-native encryption.** Seal is a separate system that works alongside Walrus.
-- **Using Seal for HIPAA/PHI or government-classified data.** Seal's threshold-trust model among key servers might not meet those regulatory requirements.
+- **Using Seal for highly sensitive data.** Seal should not be used for a user's wallet keys, regulated personal data like PHI (personal health information), or local, state or federal government-level secret data.
 
 ## Nautilus
 

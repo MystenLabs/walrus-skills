@@ -24,13 +24,20 @@ npm install @mysten/seal @mysten/sui
 
 ```typescript
 import { SealClient } from '@mysten/seal';
-import { SuiClient, getFullnodeUrl } from '@mysten/sui/client';
+import { SuiGrpcClient } from '@mysten/sui/grpc';
 
-const suiClient = new SuiClient({ url: getFullnodeUrl('mainnet') });
+const suiClient = new SuiGrpcClient({
+  network: 'testnet',
+  baseUrl: 'https://fullnode.testnet.sui.io:443',
+});
 
 const sealClient = new SealClient({
   suiClient,
-  network: 'mainnet',  // or 'testnet'
+  // Required: one entry per key server. Key servers are network-specific.
+  serverConfigs: [
+    { objectId: '0xb35a7228d8cf224ad1e828c0217c95a5153bafc2906d6f9c178197dce26fbcf8', weight: 1 },
+  ],
+  verifyKeyServers: false,
 });
 ```
 
