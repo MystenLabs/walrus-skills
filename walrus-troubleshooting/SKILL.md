@@ -160,8 +160,8 @@ await client.walrus.writeBlob({
   signer,
 });
 
-// Or use the WalrusFile API, which accepts a Uint8Array, Blob, or string
-const file = WalrusFile.from({ contents: myJsonString, identifier: 'data.json' });
+// Or use the WalrusFile API, which accepts a Uint8Array or Blob (not a string)
+const file = WalrusFile.from({ contents: new TextEncoder().encode(myJsonString), identifier: 'data.json' });
 await client.walrus.writeFiles({ files: [file], epochs: 5, deletable: true, signer });
 ```
 
