@@ -25,13 +25,16 @@ Every store needs **both** tokens in the wallet:
 
 The blob's Sui object also deposits SUI into the Sui storage fund. Most of that deposit is refunded when the object is deleted (`walrus delete`, or `walrus burn-blobs --all-expired` for expired blobs).
 
-On testnet, get SUI from `sui client faucet` and WAL from the Walrus testnet faucet.
+On testnet, get SUI from `sui client faucet`, then exchange Testnet SUI for Testnet WAL with `walrus get-wal`.
 
 ## WAL cost
 
 1. **Storage** = `encoded_size × price_per_unit × epochs`
    - `encoded_size` is about **4.5×** the raw size (erasure coding) plus about **64 MB** of fixed per-blob metadata. Cost follows the encoded size, not the raw size.
-2. **Write fee**: a one-time flat fee per upload, independent of size and epochs.
+   - `price_per_unit` is the price per encoded storage unit (1 MiB) per epoch. Check `walrus info`.
+2. **Write fee**: a one-time fee per upload, proportional to encoded size and independent of epochs.
+
+Do not forget the write fee: it is charged on every upload, separately from the storage cost.
 
 ## Per-blob metadata overhead (~64 MB)
 
@@ -82,4 +85,10 @@ Example: 600 files of 10 KiB stored separately carry ~38.4 GB of overhead in tot
 | Storage pool (preview) | Each store pays only the write fee | Rust SDK / Move only; continuous write-and-delete against a stable footprint, one shared expiry |
 | Deletable blobs (default) | Storage resources can be recovered | Unless permanence is required |
 
-Identical content that already exists as a permanent blob with enough lifetime is not re-uploaded. The CLI returns `alreadyCertified`, which is expected and saves money.
+No new storage is bought when identical content already exists as a certified permanent blob with enough lifetime, or as a certified blob your wallet already owns. The CLI returns `alreadyCertified`, which is expected and saves money.
+
+## Related skills
+
+- `walrus-blob-lifecycle`: extend, delete, and storage pools.
+- `walrus-cli`: store, info, and dry-run commands.
+- `walrus-ts-sdk`: programmatic cost estimation.
