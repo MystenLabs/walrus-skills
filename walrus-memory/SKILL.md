@@ -22,9 +22,10 @@ Walrus Memory gives AI agents persistent, portable memory. It works like this:
 - A Move contract on **Sui** (`memwal::account`) enforces who can read and write.
 
 Detailed references:
-- `ts-sdk.md`: TypeScript API, account management, `withMemWal`.
+- `ts-sdk.md`: TypeScript API, account and delegate key management, `withMemWal`.
 - `python-sdk.md`: Python API, LangChain and OpenAI middleware.
-- `mcp.md`: MCP clients, the eight tools, Streamable HTTP.
+- `mcp.md`: MCP clients, the ten tools, Streamable HTTP.
+- Self-hosting the relayer: [Self-hosting](https://docs.wal.app/walrus-memory/relayer/self-hosting).
 
 Related skills: `walrus-overview`, `walrus-data-security` (Seal), `sui-move`, `walrus-troubleshooting`.
 
@@ -64,7 +65,7 @@ Related skills: `walrus-overview`, `walrus-data-security` (Seal), `sui-move`, `w
 
 ## Account setup
 
-1. Open [memory.walrus.xyz](https://memory.walrus.xyz) (mainnet) or [staging.memory.walrus.xyz](https://staging.memory.walrus.xyz) (testnet).
+1. Open [memory.walrus.xyz](https://memory.walrus.xyz) (mainnet) or [dev.memwal.ai](https://dev.memwal.ai) (testnet).
 2. Connect your Sui wallet and create an account (one per Sui address).
 3. Generate a delegate key.
 4. Pass the `key` (private key hex) and the `accountId` (Sui object ID) to the SDK.
@@ -77,9 +78,9 @@ npm install @mysten-incubation/memwal
 ```ts
 import { MemWal } from "@mysten-incubation/memwal";
 
-const memwal = await MemWal.create({
-  key: process.env.MEMWAL_KEY,
-  accountId: process.env.MEMWAL_ACCOUNT_ID,
+const memwal = MemWal.create({
+  key: process.env.MEMWAL_KEY!,
+  accountId: process.env.MEMWAL_ACCOUNT_ID!,
   serverUrl: "https://relayer.memory.walrus.xyz",
   namespace: "my-app",
 });
@@ -96,28 +97,41 @@ const results = await memwal.recall({ query: "UI preferences" });
 pip install memwal
 ```
 ```python
+import asyncio
 from memwal import MemWal, RecallParams
 
-memwal = await MemWal.create(key="...", account_id="...", env="prod", namespace="my-app")
-await memwal.remember_and_wait("User prefers dark mode")
-results = await memwal.recall(RecallParams(query="UI preferences"))
-await memwal.close()
+async def main():
+    memwal = MemWal.create(key="...", account_id="...", env="prod", namespace="my-app")
+    await memwal.remember_and_wait("User prefers dark mode")
+    results = await memwal.recall(RecallParams(query="UI preferences"))
+    await memwal.close()
+
+asyncio.run(main())
 ```
 
 - `MemWal` is the async client. `MemWalSync` is the sync client with the same API.
-- Choose the network with `env` (`prod` or `staging`), or pass `server_url` instead.
+- Choose the relayer with `env`: `prod` (mainnet), `staging` or `dev` (testnet, both `relayer.dev.memwal.ai`), or `local` (`http://127.0.0.1:8000`). Or pass `server_url` instead.
 - Always close the client when done.
 
 ## MCP (Claude Code)
 
+Recommended: install the MemWal plugin, which adds the MCP server plus automatic-memory hooks.
+
 ```bash
-npx -y @mysten-incubation/memwal-mcp login --prod
+claude plugin marketplace add https://github.com/MystenLabs/MemWal.git
+claude plugin install memwal@memwal-plugins -s user
+claude plugin list
+```
+
+MCP-only (just the tools):
+
+```bash
 claude mcp add --scope user memwal -- npx -y @mysten-incubation/memwal-mcp
 ```
 
-- Run `login` in a real terminal with a TTY, because it opens a browser. An IDE's embedded terminal will not work.
-- Restart the client after adding the server.
-- The server exposes eight tools, including `memwal_remember` and `memwal_recall`.
+- Restart Claude Code after installing, then ask the agent to run `memwal_login` and open the URL it returns to connect your wallet.
+- Alternatively, sign in from a terminal with `npx -y @mysten-incubation/memwal-mcp login`. The CLI `login` needs an interactive TTY on stdin.
+- The server exposes ten tools: eight relayer tools, including `memwal_remember` and `memwal_recall`, plus `memwal_login` and `memwal_logout`.
 - For Cursor, Claude Desktop and Codex configs, see `mcp.md`.
 
 ## Endpoints and IDs
@@ -125,12 +139,12 @@ claude mcp add --scope user memwal -- npx -y @mysten-incubation/memwal-mcp
 | Network | Relayer | Dashboard |
 |---|---|---|
 | Mainnet (prod) | `https://relayer.memory.walrus.xyz` | `https://memory.walrus.xyz` |
-| Testnet (staging) | `https://relayer-staging.memory.walrus.xyz` | `https://staging.memory.walrus.xyz` |
+| Testnet (staging) | `https://relayer.dev.memwal.ai` | `https://dev.memwal.ai` |
 
 | Network | Package ID | Registry ID |
 |---|---|---|
-| Mainnet | `0xcee7a6fd8de52ce645c38332bde23d4a30fd9426bc4681409733dd50958a24c6` | `0x0da982cefa26864ae834a8a0504b904233d49e20fcc17c373c8bed99c75a7edd` |
-| Testnet | `0xcf6ad755a1cdff7217865c796778fabe5aa399cb0cf2eba986f4b582047229c6` | `0xe80f2feec1c139616a86c9f71210152e2a7ca552b20841f2e192f99f75864437` |
+| Mainnet | `0xe7c16fbea0560e7057e2bf7422feaa4fb313749fc69c9e9092fac7a33b81d7f5` | `0x8bf82c9e09e36b8d1c38298f68b7cb68e7b8762887e7592add9986d5e9cf199f` |
+| Testnet | `0x0a625e2db2af6f591a4c80a3d8551ddf11656089cc3a20c5e9e7f8fb75b9265c` | `0x736aef9906798fca4460490ccdf8e8502ef170122dc26ecae32111b78c6b42dd` |
 
 **Managed relayer limits**
 - Per account: 60 points/minute and 500 points/hour.
@@ -142,7 +156,7 @@ claude mcp add --scope user memwal -- npx -y @mysten-incubation/memwal-mcp
 - `analyze`: 5
 - `remember`: 5
 - `restore` and `remember/manual`: 3
-- `ask`: 2
+- `ask`, `embed` and `/v1/owners/{owner}/agents`: 2
 - Everything else: 1
 
 ## Rules and gotchas
@@ -150,6 +164,6 @@ claude mcp add --scope user memwal -- npx -y @mysten-incubation/memwal-mcp
 - Create the account ID and delegate key before using any SDK.
 - Set a namespace explicitly, per product surface, environment or domain.
 - Wait for the remember job before calling `recall`. Otherwise the memory will not appear in results.
-- Match the relayer to the network. Mainnet accounts fail on the staging relayer, and testnet accounts fail on the mainnet relayer.
+- Match the relayer to the network. Mainnet accounts fail on the testnet relayer, and testnet accounts fail on the mainnet relayer.
 - Use `analyze`, not `remember`, to turn a paragraph into many separate facts.
 - `restore()` processes `limit` blobs per call (default 10). Call it repeatedly for large spaces.
