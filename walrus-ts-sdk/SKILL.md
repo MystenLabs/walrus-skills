@@ -46,6 +46,7 @@ const data = await client.walrus.readBlob({ blobId }); // Uint8Array; reads need
 - Always extend a `SuiGrpcClient`. Do not use the deprecated JSON-RPC `SuiClient`.
 - There is no `storeBlob` method. Use `writeBlob` for raw bytes and `writeFiles` for files.
 - The SDK bundles the system object IDs for each network. Pass `packageConfig: { systemObjectId, stakingPoolId }` only when targeting a custom deployment.
+- The SDK docs recommend publishers and aggregators for many applications. Use the SDK when your app must interact with Walrus directly or users pay for their own storage, and prefer an upload relay over direct node writes.
 - `blobId` (URL-safe base64) is what you read with. `blobObject.id` (`0x...`) is the Sui object used for lifecycle operations and verification.
 
 ## WalrusFile API (files and quilts)
@@ -58,7 +59,7 @@ import { WalrusFile } from '@mysten/walrus';
 const results = await client.walrus.writeFiles({
   files: [
     WalrusFile.from({ contents: new Uint8Array([1, 2, 3]), identifier: 'file1.bin' }),
-    WalrusFile.from({ contents: 'hello', identifier: 'README.md', tags: { 'content-type': 'text/plain' } }),
+    WalrusFile.from({ contents: new TextEncoder().encode('hello'), identifier: 'README.md', tags: { 'content-type': 'text/plain' } }),
   ],
   epochs: 3,
   deletable: true,
@@ -71,13 +72,14 @@ await file.getIdentifier(); await file.getTags();
 
 const blob = await client.walrus.getBlob({ blobId });
 const [readme] = await blob.files({ identifiers: ['README.md'] });
+const textFiles = await blob.files({ tags: [{ 'content-type': 'text/plain' }] }); // blob.files() lists every file in the quilt
 ```
 
-`WalrusFile.from` accepts a `Uint8Array`, `Blob`, or string. Convert JSON with `new TextEncoder().encode(JSON.stringify(obj))`.
+`WalrusFile.from` accepts a `Uint8Array` or `Blob`, not a string. Convert text or JSON with `new TextEncoder().encode(JSON.stringify(obj))`.
 
 ## Browser uploads: use an upload relay
 
-The error "Too many failures while writing blob" in a browser has a specific cause. A browser cannot open enough connections to send slivers to every shard. An upload relay receives the blob and distributes the slivers to the storage nodes for you. The client still signs and pays on Sui.
+The error "Too many failures while writing blob" in a browser usually means a browser cannot open enough connections to send slivers to every shard. An upload relay receives the blob and distributes the slivers to the storage nodes for you. The client still signs and pays on Sui.
 
 ```typescript
 const client = new SuiGrpcClient({ network: 'testnet', baseUrl: 'https://fullnode.testnet.sui.io:443' }).$extend(
@@ -91,7 +93,7 @@ const client = new SuiGrpcClient({ network: 'testnet', baseUrl: 'https://fullnod
 ```
 
 - The relay publishes its tip at `<host>/v1/tip-config`.
-- If you see `Tip amount exceeds the maximum allowed tip`, raise `max`.
+- If you see `Tip amount (…) exceeds the maximum allowed tip (…)`, raise `max`.
 - To set the tip manually instead, use `sendTip: { address, kind: { const: 105 } }` or `kind: { linear: { base: 105, perEncodedKib: 10 } }`.
 
 ## Browser wallets and resumable uploads: flows
@@ -122,7 +124,7 @@ for await (const step of flow.run({ signer, epochs: 3, deletable: true })) await
 const resumed = client.walrus.writeBlobFlow({ blob, resume: await db.load(id) });
 ```
 
-`writeBlob` and `writeFiles` also accept `onStep` and `resume`.
+Both flows also provide `executeRegister({ signer, epochs, deletable, owner })` and `executeCertify({ signer })`, which sign and return typed step results. `writeBlob` and `writeFiles` also accept `onStep` and `resume`.
 
 ## WASM loading (Vite, Next.js)
 
@@ -155,6 +157,6 @@ The object's `blob_id` field is a `u256`, not the base64 ID used in aggregator U
 
 ## Errors
 
-- `RetryableWalrusClientError` comes from stale data after an epoch change. Call `client.walrus.reset()` and then retry. A retry is not guaranteed to succeed.
+- `RetryableWalrusClientError` (`import { RetryableWalrusClientError } from '@mysten/walrus'`) comes from stale data after an epoch change. On `error instanceof RetryableWalrusClientError`, call `client.walrus.reset()` and then retry. A retry is not guaranteed to succeed.
 - To see the node errors that `readBlob` absorbs, pass `storageNodeClientOptions: { onError: (e) => console.log(e) }`.
 - Node's 10-second `connectTimeout` can be too short for slow nodes. Pass a custom `fetch` (for example undici `Agent({ connectTimeout })`) in `storageNodeClientOptions`.
