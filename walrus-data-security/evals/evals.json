@@ -20,7 +20,7 @@
     "expectations": [
       "States that Walrus does not let you choose which storage nodes or regions hold your data",
       "Explains that blobs are erasure-coded into slivers distributed across all shards, with shard assignment managed onchain",
-      "Recommends encrypting on the client before upload, for example with Seal, and keeping plaintext and keys off Walrus",
+      "Recommends client-side encryption before upload and keeping plaintext and keys off Walrus, and does not present Seal as suitable for regulated personal data such as PHI (Seal docs list it as a non-goal)",
       "States that all blobs are public and treats the blob ID as public"
     ],
     "sources": [

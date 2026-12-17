@@ -24,13 +24,20 @@ npm install @mysten/seal @mysten/sui
 
 ```typescript
 import { SealClient } from '@mysten/seal';
-import { SuiClient, getFullnodeUrl } from '@mysten/sui/client';
+import { SuiGrpcClient } from '@mysten/sui/grpc';
 
-const suiClient = new SuiClient({ url: getFullnodeUrl('mainnet') });
+const suiClient = new SuiGrpcClient({
+  network: 'testnet',
+  baseUrl: 'https://fullnode.testnet.sui.io:443',
+});
 
 const sealClient = new SealClient({
   suiClient,
-  network: 'mainnet',  // or 'testnet'
+  // Required: one entry per key server. Key servers are network-specific.
+  serverConfigs: [
+    { objectId: '0x73d05d62c18d9374e3ea529e8e0ed6161da1a141a94d3f76ae3fe4e99356db75', weight: 1 }, // mysten-testnet-1
+  ],
+  verifyKeyServers: false,
 });
 ```
 
@@ -121,31 +128,24 @@ The `seal::approve(id, ctx)` call at the end signals to the key servers that thi
 
 ## Session signing
 
-Seal decryption requires the wallet to sign multiple transactions (one per key server in the threshold). To avoid prompting the user for each signature:
-
-- **Wallets with session signing support:** The wallet signs once for a session, and subsequent signatures happen automatically.
-- **Wallets without session support:** The user must approve each signature individually. This creates a poor UX for high-threshold configurations.
-
-If the wallet does not support sessions, you get:
-```
-Connected wallet does not support Seal session signing
-```
-
-**Workaround:** Implement a manual approval flow, or recommend users switch to a wallet that supports Seal sessions.
+Fetching decryption keys does not prompt the wallet once per key server. The app creates a `SessionKey` for the package with a TTL (for example, `ttlMin: 10`). The user signs its personal message once (`sessionKey.getPersonalMessage()`, then `sessionKey.setPersonalMessageSignature(signature)`). Until the TTL expires, the session key can retrieve multiple decryption keys for that package without further confirmation. See [Using Seal](https://seal-docs.wal.app/UsingSeal).
 
 ## Common errors
 
 | Error | Cause | Fix |
 |-------|-------|-----|
 | `Transaction was not signed by the correct sender` | Missing `tx.setSender(address)` or sender mismatch | Set `tx.setSender(userAddress)` before passing to Seal |
-| `Connected wallet does not support Seal session signing` | Wallet does not implement session protocol | Use a compatible wallet or manual per-signature approval |
-| `PolicyNotFound` | The policy object ID is wrong or on the wrong network | Verify the policy object exists on the target network |
-| `ThresholdNotMet` | Not enough key servers responded | Retry; some key servers may be temporarily unavailable |
-| `DecryptionFailed` | Ciphertext was not encrypted with this policy | Verify the policy ID matches what was used during encryption |
+| `NoAccessError` | The key server's dry run of your `seal_approve` PTB aborted or did not succeed, so the policy denied this requester | Check that the policy allows the sender address and that the PTB arguments (ID, policy object) are correct |
+| `InvalidPTBError` | The PTB is not only `seal_approve*` Move calls in one package, with a non-empty ID as the first argument | Build the PTB from `seal_approve*` calls only, with `tx.build({ client, onlyTransactionKind: true })` |
+| `ExpiredSessionKeyError` | The session key has expired (checked by the SDK, and by the key server as `InvalidCertificate`), or the key server rejected its TTL or creation time, for example because of clock skew | Create a new `SessionKey` and have the user sign its personal message again |
+| `InvalidParameterError` | The PTB references an object the full node has not seen yet, for example a newly created one | Retry after the object is available on the full node |
+| `InvalidThresholdError` | `threshold` is greater than the total weight of `serverConfigs` | Lower the threshold or add key servers |
+| Majority key-server error (for example `NoAccessError`) | When too many key servers fail for the threshold to be reached, `fetchKeys` throws the most common error among their responses | Fix the underlying error. If servers were unavailable, check key server status and retry |
+| `DecryptionError` | Symmetric decryption failed (AES-GCM failure or HMAC mismatch) | Check that you are decrypting the complete, unmodified ciphertext bytes |
 
 ## Limitations
 
-- **Not for HIPAA/PHI or government-classified data.** Seal assumes threshold trust among key servers. This may not meet strict regulatory requirements.
+- **Not for highly sensitive data.** Seal should not be used for a user's wallet keys, regulated personal data like PHI (personal health information), or local, state or federal government-level secret data. Seal's docs list this as a non-goal: capabilities for such use cases do not exist yet.
 - **Key servers must be online for decryption.** If fewer than the threshold number of key servers are available, decryption fails.
 - **Ciphertext is still public on Walrus.** The encrypted blob is visible to anyone. Security relies entirely on the encryption, not on obscurity.
 - **Self-hosting key servers is possible but complex.** The Docker image is at `ghcr.io/mystenlabs/seal/key-server`. Check the Seal docs for setup instructions.
