@@ -69,8 +69,8 @@ Blobs are deletable by default. Add `--permanent` to prevent deletion before exp
 All blobs are public, so encrypt sensitive data first.
 
 The client avoids redundant work:
-- If the blob is already certified with enough lifetime, it skips re-uploading and does not send the data again. Pass `--force` to re-store anyway.
-- If the blob is certified but deletable or short-lived, it skips sending encoded data and only collects the certificate.
+- The store stops with nothing uploaded and no new object (`AlreadyCertified`) only if the blob is already certified as permanent with enough lifetime (checked when you store with `--permanent`), or your wallet already owns a certified blob object for it with enough lifetime. `--force` skips the status check and creates a new certification.
+- Otherwise, if the blob is already certified (for example a deletable blob owned by someone else, or one with too little lifetime), the client registers it anew, skips sending slivers, and only collects the certificate.
 - It reuses a suitable storage resource already in your wallet instead of buying a new one.
 
 ## Reading blobs
@@ -145,7 +145,7 @@ Notes on transfers:
 
 ## System info and network health
 
-`walrus info` shows the epoch, epoch duration, storage price, write fee, and max epochs (53). Add `--json` for JSON output. Narrower views: `walrus info epoch`, `walrus info committee`, `walrus info bft`, and `walrus info coin` (the WAL StructTag).
+`walrus info` shows the epoch, epoch duration, storage price, write fee, and max epochs (53). Add `--json` for JSON output. Narrower views: `walrus info epoch`, `walrus info committee`, `walrus info bft` (tolerated faults f, quorum 2f+1, minimum correct shards n-f), and `walrus info coin` (the WAL StructTag).
 
 If uploads fail intermittently, suspect unreachable storage nodes before the client config:
 
@@ -169,4 +169,4 @@ Interpreting the healthy-shard count:
 - Logging: `RUST_LOG=walrus=debug walrus store …`. Use `trace` for more detail; the default level is info.
 - Shell completions: `walrus completion bash|zsh|fish`.
 - Storage pools are not a CLI feature; `walrus store` has no pool flag. See `walrus-blob-lifecycle`.
-- Delete does not make data unavailable if someone else stored the same blob.
+- Delete removes slivers only from current and future storage nodes, and does not make data unavailable if someone else stored the same blob.
