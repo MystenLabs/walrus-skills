@@ -48,7 +48,7 @@ When comparing with S3: Walrus has no single controlling operator, provides cryp
 |---|---------|---------------|
 | Format | URL-safe base64 (`M4hsZGQ1oCk...`) | `0x...` hex, the on-chain `Blob` object |
 | Derived from | Blob content (content-addressed) | The Sui transaction |
-| Same content uploaded twice | **Same** blob ID | Each new registration gets its own object ID. A store can instead reuse an existing certified blob (already permanent with enough lifetime, or owned by your wallet) and create no new object. |
+| Same content uploaded twice | **Same** blob ID | Each new registration gets its own object ID. A store creates no new object only when your wallet already owns a certified blob of the same kind for that content (reused, or extended if too short), or when you store with `--permanent` and the content is already certified as permanent with enough lifetime. |
 | Used for | Reading | Lifecycle operations: extend, delete, share, burn |
 | Store response field | `blobId` | `blobObject.id` |
 
