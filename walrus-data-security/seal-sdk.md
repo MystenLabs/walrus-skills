@@ -145,7 +145,7 @@ Fetching decryption keys does not prompt the wallet once per key server. The app
 
 ## Limitations
 
-- **Not for HIPAA/PHI or government-classified data.** Seal assumes threshold trust among key servers. This may not meet strict regulatory requirements.
+- **Not for highly sensitive data.** Seal should not be used for a user's wallet keys, regulated personal data like PHI (personal health information), or local, state or federal government-level secret data. Seal assumes threshold trust among key servers.
 - **Key servers must be online for decryption.** If fewer than the threshold number of key servers are available, decryption fails.
 - **Ciphertext is still public on Walrus.** The encrypted blob is visible to anyone. Security relies entirely on the encryption, not on obscurity.
 - **Self-hosting key servers is possible but complex.** The Docker image is at `ghcr.io/mystenlabs/seal/key-server`. Check the Seal docs for setup instructions.
