@@ -85,7 +85,7 @@ Example: 600 files of 10 KiB stored separately carry ~38.4 GB of overhead in tot
 | Storage pool (preview) | Each store pays only the write fee | Rust SDK / Move only; continuous write-and-delete against a stable footprint, one shared expiry |
 | Deletable blobs (default) | Storage resources can be recovered | Unless permanence is required |
 
-No new storage is bought when identical content already exists as a certified permanent blob with enough lifetime, or as a certified blob your wallet already owns. The CLI returns `alreadyCertified`, which is expected and saves money.
+No new storage is bought when you store with `--permanent` and identical content is already certified as permanent with enough lifetime, or when your wallet already owns a certified blob of the same kind (deletable or permanent) for that content with enough lifetime. The CLI then returns `alreadyCertified`, which is expected and saves money. A default (deletable) store of content that is already certified elsewhere still registers a new blob and pays for storage, but skips re-uploading slivers.
 
 ## Related skills
 
