@@ -11,7 +11,7 @@
         "Uses site-builder deploy (not publish) with --epochs 30 or higher, or --epochs max",
         "Points site-builder at the dist/ directory, not the source directory",
         "Selects testnet with --context testnet (the shipped sites-config.yaml defaults to mainnet) or an equivalent testnet config",
-        "Mentions suiup install site-builder for installation",
+        "Mentions installing site-builder (suiup install site-builder or the official binary) and downloading sites-config.yaml",
         "Mentions that wal.app does not serve testnet sites, so testnet needs a self-hosted portal"
       ],
       "sources": [
@@ -28,7 +28,7 @@
         "Recommends --epochs 30 or higher for testnet",
         "Recommends --epochs max (the 53-epoch cap) for mainnet and redeploying before expiry to extend",
         "Mentions site-builder sitemap to check expiration dates",
-        "Explains that expired blobs cause the site to 404 silently"
+        "Explains that once the blobs expire the site returns a 404 (\"This content is no longer available\"), with no warning beforehand"
       ],
       "sources": [
         "https://docs.wal.app/docs/sites"

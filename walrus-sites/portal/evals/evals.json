@@ -8,7 +8,7 @@
       "expected_output": "Clone MystenLabs/walrus-sites, copy portal-config.testnet.example.yaml to portal-config.yaml, and run the portal with Docker (image tag mainnet-<version> matching site-builder) or with Bun for portal development (bun install, bun run server from portal/). Do not change original_package_id. Open <base36-id>.localhost:3000.",
       "expectations": [
         "Instructs to clone MystenLabs/walrus-sites (not a separate portal repo)",
-        "Instructs to copy portal-config.testnet.example.yaml to portal-config.yaml",
+        "Instructs to copy portal-config.testnet.example.yaml to portal-config.yaml, or uses scripts/local-docker-portal.sh testnet (which configures the portal through environment variables)",
         "Gives a working way to start the portal: Docker with the mysten/walrus-sites-server-portal:mainnet-<version> image whose version matches site-builder, or Bun (bun install, then bun run server or bun -F server start from the portal/ directory)",
         "Warns NOT to change original_package_id in the config",
         "Mentions the URL format: <base36-id>.localhost:3000"
@@ -55,7 +55,7 @@
       "expectations": [
         "Provides lsof -i :3000 or equivalent to identify the conflicting process",
         "Shows how to kill the process",
-        "Mentions common conflicts: Vite dev server, Next.js, other Node processes",
+        "Does not tell the user to change the portal's port in the config as the only fix; freeing port 3000 is the primary fix",
         "Instructs to restart the portal after freeing the port"
       ],
       "sources": [
