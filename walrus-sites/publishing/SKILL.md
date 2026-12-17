@@ -1,145 +1,78 @@
 ---
 name: walrus-sites-publishing
 description: >
-  Publishing, updating, and managing decentralized websites with the Walrus
-  Sites site-builder CLI. Use when the user needs to deploy a static frontend
-  to Walrus Sites, update an existing deployment, configure ws-resources.json
-  for SPA routing or custom headers, check blob expiration with sitemap, extend
-  blob storage, or destroy a site. Also use when the user sees site-builder
-  errors or asks about --epochs, blob expiry, or site lifecycle.
+  Deploys, updates, and manages static websites on Walrus Sites with the
+  site-builder CLI. Use when the user wants to deploy a built frontend (React,
+  Vite, dist/) to Walrus Sites on testnet or mainnet, update a site after code
+  changes, asks the difference between site-builder deploy, publish and update,
+  chooses --epochs (e.g. "is --epochs 5 enough?"), sees a 404 on a Walrus Site
+  (expired blobs or SPA routes like /dashboard), configures ws-resources.json
+  routes, headers or redirects, checks expiry with site-builder sitemap, extends
+  blob storage, sees site-builder errors, or destroys a site.
   For running a local portal to view testnet sites, see the `walrus-sites/portal` skill.
 ---
 
-# Publishing and Managing Walrus Sites
+# Walrus Sites publishing
 
 > **MCP tool:** When available in your environment, also query the Sui documentation MCP server (`https://sui.mcp.kapa.ai`) for up-to-date answers. Use it for verification and for details not covered by these reference files.
 
-> **Source constraint:** All information sourced from [MystenLabs/walrus-sites](https://github.com/MystenLabs/walrus-sites) and [docs.wal.app/walrus-sites](https://docs.wal.app/docs/sites). Do not use third-party blogs or unofficial tutorials.
+> **Source constraint:** All information sourced from [MystenLabs/walrus-sites](https://github.com/MystenLabs/walrus-sites) and [docs.wal.app](https://docs.wal.app/docs/sites). Do not use third-party blogs or unofficial tutorials.
 
-## Prerequisites
+## Setup
 
-1. **Sui CLI** installed and configured with a `client.yaml` that has an environment matching the `wallet_env` in `sites-config.yaml` (e.g., `testnet`). The site-builder reads the network from `sites-config.yaml`, not `sui client active-env`. If the env alias is missing, you'll get an error like "Env 'testnet' not found".
-2. **`site-builder`** installed via `suiup install site-builder`.
-3. **`walrus`** CLI installed via `suiup install walrus`, with a config context for the target network.
-4. **SUI tokens** for gas on the target network (`sui client balance`).
-5. **WAL tokens** for Walrus blob storage. On testnet, get SUI from the Sui faucet, then exchange it for WAL using `walrus get-wal` (1:1 ratio, default 0.5 SUI → 0.5 WAL; use `--amount` in MIST/FROST for other amounts). There is no separate WAL faucet.
-6. A **built static site** — run `npm run build` (or equivalent) to produce a `dist/` directory.
+- Install: `suiup install site-builder` and `suiup install walrus` (the `walrus` CLI needs a config context for the target network).
+- Download the config, which `suiup` does not create: `curl https://raw.githubusercontent.com/MystenLabs/walrus-sites/refs/heads/$NETWORK/sites-config.yaml -o ~/.config/walrus/sites-config.yaml` (`$NETWORK` is `testnet` or `mainnet`). site-builder searches the current directory, `$XDG_CONFIG_HOME/walrus/`, `~/.config/walrus/` and `~/.walrus/`, or takes `--config <PATH>`.
+- The config's `contexts:` map holds, per network, the Walrus Sites framework `package`, the `staking_object`, and a `general:` block (`wallet_env`, `walrus_context`, optionally `walrus_package`, `rpc_url`, `wallet`, `walrus_binary`, `walrus_config`, `gas_budget`). Since site-builder v2.9.1 the Walrus package is resolved from the staking object, so `walrus_package` is optional.
+- site-builder picks the network from the config context, not from `sui client active-env`. Both branches' files set `default_context: mainnet`, so for testnet pass `--context testnet` before the subcommand: `site-builder --context testnet deploy ...`. Your Sui `client.yaml` needs an env matching the context's `wallet_env`, or you get "Env 'testnet' not found".
+- You need SUI for gas and WAL for storage. On testnet, get SUI from the Sui faucet, then exchange it 1:1 with `walrus get-wal` (default 0.5 SUI; `--amount` is in MIST). There is no separate WAL faucet.
 
-Check the site-builder config exists:
-
-```bash
-cat ~/.config/walrus/sites-config.yaml
-```
-
-This file has a `contexts:` map with, per network, the Walrus Sites framework `package`, the `staking_object`, and a `general:` block (`wallet_env`, `walrus_context`, optionally `walrus_package`, `rpc_url`, `wallet`, `walrus_binary`, `walrus_config`, `gas_budget`). Site-builder v2.9.1 stopped requiring the Walrus `package_id` in this file (it is resolved from the staking object), so an older config that pins it still works but a newer one need not. This file specifies the Walrus Sites framework package, staking object, and Walrus context per network. It is **not** created automatically by `suiup install site-builder` — you must download it manually (see the [site-builder installation docs](https://docs.wal.app/docs/sites/installing-the-site-builder)). The site-builder searches `~/.config/walrus/sites-config.yaml`, `./sites-config.yaml`, and `$XDG_CONFIG_HOME/walrus/`.
-
-## Deploying a site
-
-Use `site-builder deploy` — the recommended unified command that creates a new site or updates an existing one (replacing the legacy `publish` and `update` commands):
+## Deploy
 
 ```bash
-site-builder deploy --epochs max dist/
+npm run build                                     # always build first
+echo '{}' > ws-resources.json                     # first deploy only
+site-builder deploy --epochs max --ws-resources ./ws-resources.json dist/   # dist/, never src/
+git add ws-resources.json && git commit -m "Track Walrus site object ID"
 ```
 
-- `--epochs max` — store blobs for the maximum duration (53 epochs — ~53 days on testnet, ~2 years on mainnet). Use a lower value for short-lived demos. Note: `--permanent` only makes blobs non-deletable; it does **not** extend storage duration beyond `--epochs`.
-- `dist/` — the directory containing your built static site.
+- `deploy` is the recommended command for every deploy. With no object ID it publishes a new site and writes its `object_id` to the `--ws-resources` path, or to `<DIR>/ws-resources.json` (inside the build output) when the flag is omitted. Later runs read that `object_id`, or take `--object-id <ID>`, and update the same site in place.
+- Keep `ws-resources.json` in a tracked path outside the build output and pass `--ws-resources` on every deploy. The file must already exist when you pass the flag (`{}` is enough). Without the flag, the next build wipes the written ID and the next deploy creates a new site.
+- The output gives the site object ID and a base36 URL for a local portal (`http://<b36>.localhost:3000`).
+- Updates re-upload only changed resources, add new ones and remove deleted ones. A longer duration also extends the existing blobs, so redeploying is how you extend storage.
 
-Output includes:
-- **Site Object ID** — the on-chain Sui object representing your site.
-- **Base36 subdomain** — used to construct the portal URL.
-- **`ws-resources.json`** — auto-generated in the source directory with the site object ID.
+### Storage duration
 
-Example output:
-```
-New site object ID: 0x95926fb4cd28705823af105900d704d1c56c17d55d994a0715479c175590f80a
-For local development: http://3q7dwaf5a6eg....localhost:3000
-```
+One of `--epochs`, `--end-epoch <N>`, or `--earliest-expiry-time <RFC3339>` is required. Walrus caps storage at 53 epochs ahead, and `--epochs max` requests the cap.
 
-### Choosing `--epochs`
+- Testnet: an epoch is 1 day, so the cap is about 53 days. Use `--epochs 30` or higher, or `max`.
+- Mainnet: an epoch is 14 days. Use `--epochs max` (about 2 years) and redeploy before expiry to extend.
+- `--epochs 5` on testnet expires in 5 days, after which the site returns a 404.
+- `--permanent` only makes blobs non-deletable. It does not extend storage beyond the chosen duration, and permanent blobs cannot be removed by `destroy`, so do not use it for production sites.
 
-The maximum is **53 epochs**. Epoch length differs by network: testnet = 1 day, mainnet = 14 days.
+### Legacy `publish` and `update`
 
-| Use case | Recommended |
-|----------|-------------|
-| Quick testnet demo | `--epochs 10` |
-| Testnet staging | `--epochs 30` |
-| Mainnet production | `--epochs max` (~2 years) |
-| Throwaway test | `--epochs 5` |
+- `site-builder publish --epochs 30 dist/` always creates a **new** site object, which means a new object ID and a new URL.
+- `site-builder update --epochs 30 dist/ <SITE_OBJECT_ID>` updates an existing site; the object ID is a required argument.
+- Prefer `deploy`, which does either.
 
-**Very low values cause blobs to expire quickly**, and the site silently breaks with a distinct 404 ("This content is no longer available").
-
-Other duration options:
-- `--earliest-expiry-time "2026-12-31T00:00:00Z"` — expire no earlier than a specific date.
-- `--end-epoch <N>` — expire at a specific Walrus epoch number (must be within 53 epochs of current).
-
-## Updating an existing site
-
-After the first deploy, `ws-resources.json` records the site object ID. Running `site-builder deploy` again detects this and updates the existing site:
+To add or replace individual files without redeploying the directory:
 
 ```bash
-# Rebuild, then update
-npm run build
-site-builder deploy --epochs max dist/
-```
-
-`site-builder deploy` (and the legacy `site-builder update`) replaces changed resources, adds new ones, and removes deleted ones. Unchanged resources are not re-uploaded.
-
-To add or update specific resources without replacing the whole site:
-
-```bash
-site-builder update-resources --epochs max dist/new-file.html
+site-builder update-resources --site-object 0x<id> --epochs max --resources dist/new-file.html:/new-file.html
 ```
 
 ## `ws-resources.json`
 
-Auto-generated in the site directory on first deploy. Example:
-
-```json
-{
-  "site_name": "My Walrus Site",
-  "object_id": "0x95926fb4cd28705823af105900d704d1c56c17d55d994a0715479c175590f80a"
-}
-```
-
-**Keep this file in version control.** The site-builder reads it to determine whether to create a new site or update the existing one. Without it, every deploy creates a new site object.
-
-### SPA routing configuration
-
-Single-page apps need all routes to serve `index.html`. Add a `routes` section to `ws-resources.json`:
-
-```json
-{
-  "site_name": "My Library",
-  "object_id": "0x...",
-  "routes": {
-    "/*": "/index.html"
-  }
-}
-```
-
-Without this, direct navigation to `/borrows` or any client-side route returns 404 from the portal.
-
-### Custom headers
+The site-builder reads and writes this file; edits take effect only after another `site-builder deploy`.
 
 ```json
 {
   "site_name": "My App",
   "object_id": "0x...",
+  "routes": { "/*": "/index.html" },
   "headers": {
-    "/index.html": {
-      "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "max-age=3500"
-    }
-  }
-}
-```
-
-Header keys are glob patterns matched against resource paths from the root; when several keys match a resource, the most specific one (most path segments) wins. The headers live on the site object on Sui: editing `ws-resources.json` changes nothing until you run `site-builder deploy` again. Common uses are `Content-Type` overrides, `Cache-Control`, `Content-Disposition`, and `Content-Encoding` for pre-compressed assets.
-
-### HTTP redirects
-
-```json
-{
+    "/assets/*": { "Cache-Control": "public, max-age=31536000, immutable" }
+  },
   "redirects": {
     "/old-page": { "location": "/new-page", "status_code": 301 },
     "/legacy/**/*": { "location": "/index.html", "status_code": 302 }
@@ -147,77 +80,39 @@ Header keys are glob patterns matched against resource paths from the root; when
 }
 ```
 
-Server-side redirects that the portal checks only when the requested path is not a deployed resource, before `routes`; `*` matches one segment, `**/*` any number; `location` may be a site path or a full URL. Distinct from `routes`, which only maps client-side paths to deployed resources.
+- **`routes`** map client-side paths to deployed resources. An SPA needs `"/*": "/index.html"`, or direct navigation to `/dashboard` returns 404 because the portal looks up the exact path as a resource. More specific patterns win over `/*`.
+- **`headers`** keys are glob patterns matched against resource paths; when several match, the one with the most path segments wins. Common uses are `Content-Type` overrides, `Cache-Control`, `Content-Disposition`, and `Content-Encoding` for pre-compressed assets.
+- **`redirects`** are real HTTP redirects. The portal checks them only when the requested path is not a deployed resource, and before `routes`. `*` matches one segment and `**/*` any number; `location` is a site path or a full URL.
+- **`site_name`** is the on-chain display name only.
 
-## Debugging with `site-builder sitemap`
+## 404 troubleshooting
+
+**Whole site 404s and nothing changed:** the blobs probably expired. Do not suggest code changes. Check expiry:
 
 ```bash
 site-builder sitemap 0x<site-object-id>
 ```
 
-Shows all published resources with their blob IDs and **expiration dates**:
+This lists every resource with its blob or quilt patch ID and earliest expiration date. An expired blob returns a distinct 404 that reads "This content is no longer available / It may have expired" and names the Blob ID; it bypasses redirects, routes, and the `404.html` fallback. Redeploy with `--epochs max` (or a higher value).
 
-```
- Resource path               Blob / Quilt Patch ID   Earliest Expiration Date
- /index.html                 MlhytW8o...             2026-06-15
- /assets/index-B9aUffXC.css  MlhytW8o...             2026-06-15
- /assets/index-Do4WTf-k.js   MlhytW8o...             2026-06-15
-```
+**Homepage works but `/dashboard` 404s:** SPA routing, not a deployment bug. Add the `routes` fallback above and run `site-builder deploy` again.
 
-**If the expiration date is in the past, the site will 404.** An expired blob returns a distinct 404 whose body reads "This content is no longer available / It may have expired" and names the Blob ID — unlike a regular page-not-found, this is a terminal error that bypasses redirects, route matching, and 404.html fallback. Re-deploy with a higher `--epochs` value.
-
-## Destroying a site
+## Destroy
 
 ```bash
 site-builder destroy 0x<site-object-id>
 ```
 
-Removes the site object from Sui. Blob storage may still persist until expiry but the site will no longer be resolvable.
+Deletes the site's deletable blobs from Walrus, removes its resources, routes, and redirects, and burns the Sui object, returning the storage rebate. It is irreversible; republishing gives a new object ID. Blobs stored with `--permanent` stay until they expire.
 
-## Extending blob storage
+## Viewing the site
 
-If blobs are approaching expiry, extend them during a deploy:
-
-```bash
-site-builder deploy --epochs max dist/
-```
-
-The `deploy` command extends blob storage to the new epoch count if it's longer than the current duration.
-
-## Portal access: mainnet vs testnet
-
-The public portal at `wal.app` only serves **mainnet** sites. If you are deploying to testnet, you must run a self-hosted local portal to view your site. See the `walrus-sites/portal` skill for setup instructions.
-
-## End-to-end deploy workflow
-
-```bash
-# 1. Build the frontend
-cd my-app/ui
-npm run build
-
-# 2. First-time deploy (creates site object + ws-resources.json)
-site-builder deploy --epochs max dist/
-
-# 3. Note the site object ID and portal URL from the output
-
-# 4. For testnet: start the local portal (see walrus-sites/portal skill)
-
-# 5. To update after code changes:
-npm run build
-site-builder deploy --epochs max dist/
-```
-
-## Rules
-
-1. **Always build before deploying.** `site-builder deploy dist/` deploys whatever is in `dist/`. If you didn't `npm run build` first, you're deploying stale or source files.
-2. **Choose an appropriate `--epochs` value.** Max is 53 epochs (~53 days testnet, ~2 years mainnet). Use `--epochs max` for the longest duration.
-3. **Keep `ws-resources.json` in version control.** Without it, every deploy creates a new site instead of updating.
-4. **Use `site-builder deploy` instead of the legacy `publish`/`update` commands.** `deploy` is the unified command that creates or updates as needed.
+`wal.app` serves only mainnet sites that have a SuiNS name (`<name>.wal.app`); it does not serve base36 subdomains. Base36 URLs work only on a self-hosted portal. Testnet sites need a self-hosted portal; see the `walrus-sites/portal` skill.
 
 ## Common mistakes
 
-- **Deploying with very low `--epochs` and wondering why the site breaks.** Blobs expired. Re-deploy with a higher `--epochs` value or `--epochs max`.
-- **Forgetting to build the frontend before deploying.** Deploying the `src/` directory instead of `dist/`.
-- **Using the legacy `publish` command instead of `deploy`.** `publish` always creates a new site object with a new URL. Use `deploy`, which creates or updates as needed.
-- **Deploying an SPA without fallback routing.** Direct navigation to `/dashboard` returns 404. Add `"routes": { "/*": "/index.html" }` to `ws-resources.json`.
-- **Deleting `ws-resources.json` from the build directory.** The site-builder can't find the existing site and creates a new one.
+- **Very low `--epochs`.** Blobs expire and the site 404s. Redeploy with `--epochs max`.
+- **Deploying `src/` or stale output.** Run `npm run build` and deploy `dist/`.
+- **Using `publish` for updates.** It creates a new site and URL every time. Use `deploy`.
+- **Leaving `ws-resources.json` only in the build output.** The build wipes the `object_id`, so the next deploy creates a new site.
+- **Testnet deploy without `--context testnet`.** The shipped config defaults to mainnet.

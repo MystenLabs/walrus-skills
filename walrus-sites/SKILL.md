@@ -113,8 +113,8 @@ An expired blob gives a 404 reading "This content is no longer available / It ma
 | Command | Purpose |
 |---|---|
 | `site-builder list-directory <DIR>` | Preview what would be uploaded |
-| `site-builder update-resources` | Add or update resources |
-| `site-builder destroy <OBJECT_ID>` | Remove a site |
+| `site-builder update-resources --site-object <OBJECT_ID> --epochs max --resources <LOCAL>:<SITE_PATH>` | Add or update individual files only |
+| `site-builder destroy <OBJECT_ID>` | Delete the site's deletable blobs and burn the site object (irreversible) |
 | `site-builder convert <HEX>` | Hex object ID to Base36 |
 
 ## Custom domains
@@ -131,6 +131,7 @@ An expired blob gives a 404 reading "This content is no longer available / It ma
 - **Static and public only.** Never include secrets. Custom header keys are glob patterns; when several match, the one with the most path segments wins. PWAs and service-worker portals on iOS are limited.
 - **Large `.wasm` 503s** (`upstream connect error...`) come from the portal idle timeout. Tune `AGGREGATOR_REQUEST_TIMEOUT_MS` / `PORTAL_IDLE_TIMEOUT_MAX_S`.
 - **Windows/PowerShell.** Use absolute paths instead of `$(pwd)` in Docker commands.
+- **Network selection.** `site-builder` takes the network from the `sites-config.yaml` context, not from `sui client active-env`. The shipped config sets `default_context: mainnet`, so for testnet pass the global flag before the subcommand: `site-builder --context testnet deploy ...`.
 - **Toolchain.** `suiup` installs and pins `sui`, `walrus`, and `site-builder` together.
 
 ## Reference
