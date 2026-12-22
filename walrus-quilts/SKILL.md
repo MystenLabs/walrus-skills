@@ -66,7 +66,7 @@ Pitfalls the docs call out: a single-file quilt adds `QuiltPatchId` indirection 
 
 `client.walrus.writeFiles({ files, epochs, deletable, signer })` stores all the files of one call as a single quilt, and `getFiles({ ids })` / `getBlob({ blobId }).files({ identifiers | tags | ids })` read patches back by identifier, tag, or quilt ID. See `walrus-ts-sdk`.
 
-### CLI: Storing quilts### CLI: Storing quilts
+### CLI: Storing quilts
 
 #### Store from directories with `--paths`
 
@@ -205,7 +205,7 @@ Both methods return raw blob bytes. Metadata is returned as HTTP headers:
 | Files that need independent lifecycle | **Individual blobs.** You cannot delete/extend individual files in a quilt. |
 | Static website assets | **Quilt.** Walrus Sites uses quilts internally for this reason. |
 
-The per-blob metadata overhead means storing a 1 KB JSON blob individually costs about the same as storing a 64 MB file. Quilts eliminate this by packing everything into one storage unit.
+The per-blob metadata overhead means a 1 KB JSON blob stored individually is billed for about 64 MB of encoded storage. Quilts eliminate this by packing everything into one storage unit.
 
 ### Rules
 

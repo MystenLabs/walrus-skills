@@ -108,16 +108,14 @@ For integrity, read the bytes by object ID through an aggregator with `strict_co
 ### Extend blob lifetime
 
 ```sh
-# Extend by blob Sui object ID
-walrus extend --blob-obj-id <BLOB_OBJECT_ID>
-
-# Extend with a specific new end epoch
-walrus extend --blob-obj-id <BLOB_OBJECT_ID> --end-epoch <EPOCH>
+# Extend by blob Sui object ID, here by 10 epochs
+walrus extend --blob-obj-id <BLOB_OBJECT_ID> --epochs-extended 10
 
 # Extend a shared blob (requires --shared flag)
-walrus extend --blob-obj-id <BLOB_OBJECT_ID> --shared
+walrus extend --blob-obj-id <SHARED_BLOB_OBJECT_ID> --epochs-extended 10 --shared
 ```
 
+- `--epochs-extended` is required. It is the number of epochs to add, not the new end epoch, and `extend` has no `--end-epoch` option.
 - The blob must not be expired.
 - Both owned and shared blobs can be extended.
 - Only the owner can extend owned blobs. Anyone can extend shared blobs.
@@ -175,8 +173,8 @@ Using the built-in `SharedBlob` via the CLI:
 # Share an existing blob using the built-in SharedBlob
 walrus share --blob-obj-id <SUI_OBJ_ID>
 
-# Fund an existing shared blob
-walrus fund-shared-blob --blob-obj-id <SHARED_OBJ_ID> --amount <WAL_AMOUNT>
+# Fund an existing shared blob. The amount is in FROST: 1 WAL = 1,000,000,000 FROST
+walrus fund-shared-blob --shared-blob-obj-id <SHARED_OBJ_ID> --amount <FROST_AMOUNT>
 
 # Store and share in one step
 walrus store myfile.png --epochs 10 --share
