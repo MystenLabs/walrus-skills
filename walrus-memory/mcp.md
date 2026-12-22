@@ -2,7 +2,7 @@
 
 Source: https://docs.wal.app/walrus-memory/mcp
 
-The Walrus Memory MCP server gives MCP-aware AI clients (Cursor, Claude Desktop, Claude Code, Codex, Antigravity) access to persistent agent memory through eight built-in tools. No custom SDK code needed.
+The Walrus Memory MCP server gives MCP-aware AI clients (Cursor, Claude Desktop, Claude Code, Codex, Antigravity) access to persistent agent memory through ten built-in tools (eight relayer tools plus `memwal_login` and `memwal_logout`). No custom SDK code needed.
 
 ## Quick start
 
@@ -14,7 +14,7 @@ npx -y @mysten-incubation/memwal-mcp login --prod
 
 Opens a browser to `memory.walrus.xyz/connect/mcp`. Approve with your Sui wallet. Credentials are saved to `~/.memwal/credentials.json`.
 
-For staging/testnet: `--staging`. For local dev: `--local`.
+For staging/testnet: `--staging` (or `--dev`). For local dev: `--local`.
 
 ### 2. Add to your MCP client
 
@@ -58,15 +58,17 @@ args = ["-y", "@mysten-incubation/memwal-mcp"]
 
 MCP servers load at startup. Fully quit and reopen (Cmd+Q on macOS). First launch fetches the package (5-10 second delay).
 
-## Eight MCP tools
+## Ten MCP tools
 
 | Tool | Description |
 |------|-------------|
 | `memwal_remember` | Store a memory (text, optional namespace) |
 | `memwal_remember_bulk` | Store multiple memories in a single call |
+| `memwal_remember_status` | Check whether remember jobs (`job_id` or `job_ids`) have landed: returns the `blob_id`, still uploading, or failed. Not yet served by every relayer |
 | `memwal_recall` | Search memories by natural language query |
 | `memwal_analyze` | Extract facts from text and store each separately |
 | `memwal_restore` | Rebuild vector index from Walrus for a namespace |
+| `memwal_namespaces` | List the account's namespaces with memory count and storage used (metadata only) |
 | `memwal_health` | Check server and relayer connectivity status |
 | `memwal_login` | Open browser login flow (local-only tool) |
 | `memwal_logout` | Delete local credentials (local-only tool) |
@@ -117,7 +119,7 @@ The client config does not change. The package reads the environment from `~/.me
 | Flag | Relayer | Dashboard |
 |------|---------|-----------|
 | `--prod` | `https://relayer.memory.walrus.xyz` | `https://memory.walrus.xyz` |
-| `--staging` | `https://relayer-staging.memory.walrus.xyz` | `https://staging.memory.walrus.xyz` |
+| `--staging` / `--dev` | `https://relayer.dev.memwal.ai` | `https://dev.memwal.ai` |
 | `--local` | `http://127.0.0.1:8000` | `http://localhost:5173` |
 
 ## Streamable HTTP (remote MCP)

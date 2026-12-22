@@ -33,7 +33,7 @@ from memwal import MemWal
 memwal = MemWal.create(
     key=os.environ["MEMWAL_PRIVATE_KEY"],
     account_id=os.environ["MEMWAL_ACCOUNT_ID"],
-    env="prod",          # or "staging", or pass server_url directly
+    env="prod",          # or "staging"/"dev", "local", or pass server_url directly
     namespace="demo",
 )
 ```
@@ -42,16 +42,18 @@ memwal = MemWal.create(
 |----------|------|----------|---------|-------------|
 | `key` | `str` | Yes | | Ed25519 delegate private key in hex |
 | `account_id` | `str` | Yes | | MemWalAccount object ID on Sui |
-| `server_url` | `str` | No | `http://localhost:8000` | Explicit relayer URL (wins over `env`) |
+| `server_url` | `str` | No | `https://relayer.memory.walrus.xyz` | Explicit relayer URL (wins over `env`) |
 | `namespace` | `str` | No | `"default"` | Default namespace |
-| `env` | `str` | No | | Preset: `"prod"` or `"staging"` |
+| `env` | `str` | No | | Preset: `"prod"`, `"staging"`, `"dev"` or `"local"` |
 
 ### Environment presets
 
 | `env` | Relayer URL |
 |-------|-------------|
 | `prod` | `https://relayer.memory.walrus.xyz` |
-| `staging` | `https://relayer-staging.memory.walrus.xyz` |
+| `staging` | `https://relayer.dev.memwal.ai` |
+| `dev` | `https://relayer.dev.memwal.ai` |
+| `local` | `http://127.0.0.1:8000` |
 
 ## Core methods
 
