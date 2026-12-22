@@ -1,6 +1,6 @@
 # TypeScript SDK Reference
 
-Source: https://docs.wal.app/walrus-memory/sdk
+Source: https://docs.wal.app/walrus-memory/sdk/overview
 
 The `@mysten-incubation/memwal` package provides three entry points for integrating Walrus Memory into TypeScript applications.
 
@@ -161,7 +161,7 @@ Fetch and validate relayer version metadata from `/version`. Raises `MemWalCompa
 
 | Method | Description |
 |--------|-------------|
-| `rememberManual({ blobId, vector, namespace? })` | Register a pre-uploaded blob with a pre-computed vector |
+| `rememberManual({ encryptedData, vector, namespace? })` | Store data you already encrypted with Seal (Base64-encoded) with a pre-computed vector. The relayer uploads it to Walrus |
 | `recallManual({ vector, limit?, namespace? })` | Search with a pre-computed vector (returns blob IDs, no decryption) |
 | `embed(text)` | Generate an embedding vector without storing |
 | `getPublicKeyHex()` | Get hex-encoded public key for the delegate key |

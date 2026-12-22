@@ -2,9 +2,9 @@
   {
     "id": "lifecycle-extend",
     "prompt": "How do I extend the lifetime of a blob on Walrus?",
-    "expected_output": "Use walrus extend --blob-obj-id <ID>. The blob must not be expired. Use the Sui object ID, not the blob ID.",
+    "expected_output": "Use walrus extend --blob-obj-id <ID> --epochs-extended <N>. The blob must not be expired. Use the Sui object ID, not the blob ID.",
     "expectations": [
-      "Shows the walrus extend command with --blob-obj-id",
+      "Shows the walrus extend command with --blob-obj-id and --epochs-extended",
       "States that the blob must not be expired",
       "Clarifies that the command takes the Sui object ID, not the blob ID",
       "Mentions that shared blobs can also be extended with --shared flag"
