@@ -55,66 +55,96 @@ NEXT_PUBLIC_SEAL_PACKAGE_ID=<seal-package-id>
 ## Encryption flow
 
 ```typescript
-// 1. Build a policy transaction (defines who can decrypt)
-const tx = new Transaction();
-// ... add your access control logic (allowlist check, token gate, etc.)
+import { fromHex, toHex } from '@mysten/sui/utils';
+
+// 1. Choose the key ID: the policy object's ID, then a nonce so each blob gets its own key.
+//    The `seal_approve` example below checks this prefix.
+const nonce = crypto.getRandomValues(new Uint8Array(5));
+const id = toHex(new Uint8Array([...fromHex(allowlistId), ...nonce]));
 
 // 2. Encrypt the data
-const { encryptedData, encryptionKey } = await sealClient.encrypt({
+const { encryptedObject } = await sealClient.encrypt({
+  threshold: 1,          // at most the total weight in serverConfigs
+  packageId,             // the package that defines seal_approve
+  id,                    // hex, without the package ID
   data: plaintextBytes,  // Uint8Array
-  policyId: '<POLICY_OBJECT_ID>',
-  threshold: 2,  // number of key servers needed for decryption
 });
 
 // 3. Store the encrypted data on Walrus
 const { blobId } = await walrusClient.walrus.writeBlob({
-  blob: encryptedData,   // Uint8Array
+  blob: encryptedObject, // Uint8Array
   epochs: 30,
   deletable: false,
   signer: keypair,       // pays SUI for gas and WAL for storage
 });
 ```
 
+`encrypt` also returns `key`, the symmetric key. Anyone who has it can decrypt this blob without the policy, so discard it unless the user needs a backup.
+
 ## Decryption flow
 
 ```typescript
+import { EncryptedObject, SessionKey } from '@mysten/seal';
+import { Transaction } from '@mysten/sui/transactions';
+import { fromHex } from '@mysten/sui/utils';
+
 // 1. Read the encrypted blob from Walrus
-const encryptedData = await walrusClient.walrus.readBlob({ blobId: '<BLOB_ID>' });
+const encryptedObject = await walrusClient.walrus.readBlob({ blobId: '<BLOB_ID>' });
 
-// 2. Build the policy check transaction
-const tx = new Transaction();
-tx.setSender(userAddress);  // CRITICAL: must match the requesting address
-// ... add policy verification calls
-
-// 3. Decrypt
-const decryptedData = await sealClient.decrypt({
-  data: encryptedData,
-  tx,
+// 2. Create a session key. The user signs one message per package and TTL.
+const sessionKey = await SessionKey.create({
+  address: userAddress,  // seal_approve sees this address as the sender
+  packageId,
+  ttlMin: 10,
+  suiClient,
 });
+const { signature } = await keypair.signPersonalMessage(sessionKey.getPersonalMessage()); // or the user's wallet
+await sessionKey.setPersonalMessageSignature(signature);
+
+// 3. Build the policy check. It may only call seal_approve* functions in one package.
+const { id } = EncryptedObject.parse(encryptedObject);
+const tx = new Transaction();
+tx.moveCall({
+  target: `${packageId}::access::seal_approve`,
+  arguments: [tx.pure.vector('u8', fromHex(id)), tx.object(allowlistId)],
+});
+const txBytes = await tx.build({ client: suiClient, onlyTransactionKind: true });
+
+// 4. Decrypt
+const plaintextBytes = await sealClient.decrypt({ data: encryptedObject, sessionKey, txBytes });
 ```
+
+`tx.setSender` isn't needed: `onlyTransactionKind` leaves the sender out, and key servers run the check as the session key's address.
 
 ## The `seal_approve` Move function
 
-Access policies are implemented as Move modules that export a `seal_approve` function. This function is called during decryption to verify the requester meets the policy conditions.
+Access policies are implemented as Move modules that define a `seal_approve*` function. Key servers dry-run it and return a key only if it doesn't abort. The key ID must be its first parameter.
 
 Example: allowlist-based access control:
 ```move
-module my_policy::access {
-    use seal::seal;
+module my_policy::access;
 
-    public fun seal_approve(
-        allowlist: &Allowlist,
-        id: vector<u8>,
-        ctx: &TxContext,
-    ) {
-        // Verify the sender is on the allowlist
-        assert!(allowlist.contains(ctx.sender()), ENotAllowed);
-        seal::approve(id, ctx);
-    }
+const ENoAccess: u64 = 0;
+
+public struct Allowlist has key {
+    id: UID,
+    members: vector<address>,
+}
+
+entry fun seal_approve(id: vector<u8>, allowlist: &Allowlist, ctx: &TxContext) {
+    // The key ID must start with this allowlist's object ID
+    let prefix = object::id(allowlist).to_bytes();
+    assert!(prefix.length() <= id.length(), ENoAccess);
+    prefix.length().do!(|i| assert!(prefix[i] == id[i], ENoAccess));
+
+    // The sender must be on the allowlist
+    assert!(allowlist.members.contains(&ctx.sender()), ENoAccess);
 }
 ```
 
-The `seal::approve(id, ctx)` call at the end signals to the key servers that this requester is authorized for the given encryption ID.
+**Always check that `id` belongs to the policy object.** The caller chooses both arguments. Without the prefix check, a member of any `Allowlist` from this package can pass their own allowlist with someone else's `id` and get that key.
+
+The example leaves out creating and sharing the `Allowlist` and changing its members, which only an admin should be able to do. For a complete, versioned policy, see Seal's [`whitelist.move`](https://github.com/MystenLabs/seal/blob/main/move/patterns/sources/whitelist.move).
 
 ## Access control patterns
 
@@ -134,8 +164,7 @@ Fetching decryption keys does not prompt the wallet once per key server. The app
 
 | Error | Cause | Fix |
 |-------|-------|-----|
-| `Transaction was not signed by the correct sender` | Missing `tx.setSender(address)` or sender mismatch | Set `tx.setSender(userAddress)` before passing to Seal |
-| `NoAccessError` | The key server's dry run of your `seal_approve` PTB aborted or did not succeed, so the policy denied this requester | Check that the policy allows the sender address and that the PTB arguments (ID, policy object) are correct |
+| `NoAccessError` | The key server's dry run of your `seal_approve` PTB aborted or did not succeed, so the policy denied this requester | Check that the policy allows the session key's address and that the PTB arguments (ID, policy object) are correct |
 | `InvalidPTBError` | The PTB is not only `seal_approve*` Move calls in one package, with a non-empty ID as the first argument | Build the PTB from `seal_approve*` calls only, with `tx.build({ client, onlyTransactionKind: true })` |
 | `ExpiredSessionKeyError` | The session key has expired (checked by the SDK, and by the key server as `InvalidCertificate`), or the key server rejected its TTL or creation time, for example because of clock skew | Create a new `SessionKey` and have the user sign its personal message again |
 | `InvalidParameterError` | The PTB references an object the full node has not seen yet, for example a newly created one | Retry after the object is available on the full node |

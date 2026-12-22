@@ -86,7 +86,8 @@ Key server object IDs differ between testnet and mainnet. Take the current value
 
 ## Common mistakes
 
-- **Missing sender on the PTB.** Call `tx.setSender(address)` on the PTB before passing it to Seal, and make the sender match the address requesting decryption. If you skip this, decryption fails with `Transaction was not signed by the correct sender`.
+- **Wrong address in the session key.** Key servers run `seal_approve` as the address the `SessionKey` was created for, so use the address the policy allows. `tx.setSender` has no effect here.
+- **Not checking the key ID in `seal_approve`.** The policy must check that `id` belongs to the policy object passed in. Otherwise a member of one allowlist can get keys for another. See `seal-sdk.md`.
 - **Expecting a wallet prompt per key.** A `SessionKey` needs one personal-message signature from the user. After that it can fetch keys for the package without further confirmation until its TTL expires.
 - **Treating Seal as Walrus-native encryption.** Seal is a separate system that works alongside Walrus.
 - **Using Seal for highly sensitive data.** Seal should not be used for a user's wallet keys, regulated personal data like PHI (personal health information), or local, state or federal government-level secret data.
@@ -100,4 +101,4 @@ Nautilus runs sensitive or heavy computation in a self-managed TEE. It currently
 - fraud prevention
 - identity management
 
-Getting started: https://docs.sui.io/concepts/cryptography/nautilus/using-nautilus
+Getting started: https://docs.sui.io/sui-stack/nautilus/using-nautilus
